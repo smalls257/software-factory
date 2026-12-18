@@ -14,10 +14,13 @@ import logging
 from typing import Any
 
 from factory.action_descriptor import ActionDescriptor
+from factory.commits_ahead import count_commits_ahead
 from factory.github_app import get_installation_token
 from factory.nodes.git_publish import commit_and_push
 from factory.nodes.phase_timing import timed
+from factory.nodes._shared import run_in_sandbox
 from factory.observability import observe_span
+from factory.result import Err, Ok
 from factory.state import FactoryState
 
 logger = logging.getLogger(__name__)
@@ -74,8 +77,35 @@ def _commit_impl(state: FactoryState) -> dict[str, Any]:
         return {"error": f"Commit/push failed: {exc}"}
 
     if sha is None:
-        logger.error("commit_and_push: no changes to commit in workspace=%s", workspace)
-        return {"error": "Nothing to commit — coder produced no source changes."}
+        return _empty_round_outcome(state)
 
     logger.info("commit_and_push: committed and pushed %s on branch=%s", sha, branch)
     return {"error": None, "last_commit_sha": sha}
+
+
+def _empty_round_outcome(state: FactoryState) -> dict[str, Any]:
+    """An empty round is fine once an earlier round committed work; with no work at all it is a failure.
+
+    A revision round can legitimately change nothing, for example when the review asks for tests
+    the coder may not write. The clean tree says nothing about the branch, so ask the history.
+    """
+    workspace, branch = state["workspace"], state["branch"]
+    match count_commits_ahead(_git_in_workspace(state)):
+        case Ok(ahead) if ahead > 0:
+            logger.info("commit_and_push: no new changes this round; branch=%s already has %d commit(s) ahead of base, continuing", branch, ahead)
+            return {"error": None}
+        case Err(reason):
+            logger.error("commit_and_push: no changes in workspace=%s and %s", workspace, reason)
+            return {"error": f"Nothing to commit — coder produced no source changes. ({reason})"}
+    logger.error("commit_and_push: no changes to commit in workspace=%s and no commits ahead of base", workspace)
+    return {"error": "Nothing to commit — coder produced no source changes."}
+
+
+def _git_in_workspace(state: FactoryState):
+    workspace = state["workspace"]
+
+    def git(*args: str):
+        cmd = ["git", "-c", f"safe.directory={workspace}", *args]
+        return run_in_sandbox(cmd, workspace, container_id=state.get("container_id"))
+
+    return git

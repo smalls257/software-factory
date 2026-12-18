@@ -13,17 +13,16 @@ import httpx
 
 from factory.action_descriptor import ActionDescriptor
 from factory.agent_workspace.dispatcher import CONTAINER_WORKSPACE
+from factory.commits_ahead import BASE_REF, count_commits_ahead
 from factory.github_app import get_installation_token
 from factory.github_identity import commit_identity_args
+from factory.nodes._failed_work_pr import open_draft_pr
 from factory.nodes._shared import run_in_sandbox
 from factory.observability import observe_span
-from factory.pull_request_title import title_from_task
 from factory.result import Err, Ok, Result
 from factory.state import FactoryState, RunStatus
 
 logger = logging.getLogger(__name__)
-
-FAILED_LABEL = "agent-failed"
 
 ACTION = ActionDescriptor(
     name="publish_failed_work",
@@ -60,20 +59,6 @@ def _run(cmd: list[str], cwd: str, container_id: str | None = None) -> subproces
     return subprocess.run(cmd, capture_output=True, text=True, cwd=cwd)
 
 
-def _format_failure_report(state: FactoryState) -> str:
-    attempt = state.get("attempt", 1)
-    return (
-        f"## Agent Failure Report\n\n"
-        f"**Story:** #{state.get('task_id', 'N/A')} — {state['task']}\n"
-        f"**Failure type:** {'Test/Build Failure' if not state.get('review_passed') and state.get('gate_passed') else 'Gate Failure'}\n"
-        f"**Attempts used:** {attempt}\n\n"
-        f"### Last error\n"
-        f"```\n{state.get('error', 'No error details available')}\n```\n\n"
-        f"### Langfuse trace\n"
-        f"{state.get('trace_id', 'N/A')}\n"
-    )
-
-
 def publish_failed_work_node(state: FactoryState) -> FactoryState:
     """Push branch, open draft PR with agent-failed label, notify."""
     with observe_span("publish_failed_work", "tool"):
@@ -87,7 +72,8 @@ def _failed_patch(state: FactoryState, outcome: Result[None]) -> dict[str, Any]:
     if isinstance(outcome, Err):
         original = state.get("error")
         reason = f"publish_failed_work could not publish: {outcome.error}"
-        patch["error"] = f"{reason}\n{original}" if original else reason
+        # The run's own failure leads: it is why the run failed, and the publish problem is secondary.
+        patch["error"] = f"{original}\n{reason}" if original else reason
     return patch
 
 
@@ -96,15 +82,37 @@ def _publish(state: FactoryState) -> Result[None]:
         token = get_installation_token()
     except (RuntimeError, httpx.HTTPError) as exc:
         return _report_failure(state, "get_token", f"{type(exc).__name__}: {exc}")
+    if _has_no_work_to_publish(state):
+        return Ok(None)
     # An unpushed branch must stop here: an existing PR would otherwise be updated
     # and reported as published while it still shows the old commits.
     if push_error := _push_branch(state, token):
         return _report_failure(state, "push_branch", push_error)
     try:
-        result = _open_draft_pr(state, token)
+        result = open_draft_pr(state, token)
     except _PUBLISH_FAILURES as exc:
         return _report_failure(state, "open_draft_pr", f"{type(exc).__name__}: {exc}")
     return _report_failure(state, "open_draft_pr", result.error) if isinstance(result, Err) else result
+
+
+def _has_no_work_to_publish(state: FactoryState) -> bool:
+    """A branch with nothing ahead of base cannot carry a pull request; that is a note, not a second failure.
+
+    An unfinished working tree counts as work, so it is committed first. When git cannot say, publishing
+    is attempted as before: a wrong "nothing to publish" would hide real work.
+    """
+    workspace, container_id = state["workspace"], state.get("container_id")
+    if not container_id and not os.path.isdir(workspace):
+        logger.info("publish_failed_work: nothing to publish (no clone at %s)", workspace)
+        return True
+    if commit_error := _commit_unfinished_work(workspace, container_id, state["task"]):
+        logger.error("publish_failed_work: could not commit unfinished work: %s", commit_error)
+        return False
+    ahead = count_commits_ahead(lambda *args: _run(["git", *args], cwd=workspace, container_id=container_id))
+    if isinstance(ahead, Ok) and ahead.value == 0:
+        logger.info("publish_failed_work: nothing to publish (no commits ahead of %s)", BASE_REF)
+        return True
+    return False
 
 
 def _report_failure(state: FactoryState, step: str, reason: str) -> Err:
@@ -142,53 +150,6 @@ def _commit_unfinished_work(workspace: str, container_id: str | None, task: str)
 def _without_credentials(text: str) -> str:
     """git prints the remote URL, which can carry the token, and this text reaches the UI and the PR."""
     return re.sub(r"://[^@/\s]+@", "://***@", text)
-
-
-def _open_draft_pr(state: FactoryState, token: str) -> Result[None]:
-    repo, branch = state["repo"], state["branch"]
-    headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
-    report = _format_failure_report(state)
-    title = f"[Agent - Failed] {title_from_task(state['task'])}"
-    response = httpx.post(
-        f"https://api.github.com/repos/{repo}/pulls",
-        headers=headers,
-        json={"title": title, "body": report, "head": branch, "base": "main", "draft": True},
-    )
-    if response.status_code == 422:
-        pr_number = _update_existing_pr(repo, branch, headers, title, report)
-        if pr_number is None:
-            return Err(f"no open pull request for branch {branch} (it may have no commits ahead of main)")
-    else:
-        response.raise_for_status()
-        pr_number = response.json()["number"]
-    _label_and_comment(repo, pr_number, headers, report)
-    return Ok(None)
-
-
-def _update_existing_pr(repo: str, branch: str, headers: dict, title: str, report: str) -> int | None:
-    existing = httpx.get(
-        f"https://api.github.com/repos/{repo}/pulls",
-        headers=headers,
-        params={"head": f"{repo.split('/')[0]}:{branch}", "state": "open"},
-    )
-    existing.raise_for_status()
-    prs = existing.json()
-    if not prs:
-        return None
-    pr_number = prs[0]["number"]
-    updated = httpx.patch(
-        f"https://api.github.com/repos/{repo}/pulls/{pr_number}",
-        headers=headers,
-        json={"title": title, "body": report},
-    )
-    updated.raise_for_status()
-    return pr_number
-
-
-def _label_and_comment(repo: str, pr_number: int, headers: dict, report: str) -> None:
-    base = f"https://api.github.com/repos/{repo}/issues/{pr_number}"
-    httpx.post(f"{base}/labels", headers=headers, json={"labels": [FAILED_LABEL]})
-    httpx.post(f"{base}/comments", headers=headers, json={"body": report})
 
 
 def _notify_failure(state: FactoryState) -> None:

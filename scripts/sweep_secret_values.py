@@ -9,29 +9,31 @@ prints a value, and the services never see one.
 Usage:
   sweep_secret_values.py --secrets-file ~/.software-factory/worker-secrets.env \
       --orchestrator http://localhost:5085 --context http://localhost:8090 --ui http://localhost:3000
-API keys come from ORCHESTRATOR_API_KEY and CONTEXT_SERVICE_API_KEY in the environment.
+API keys come from ORCHESTRATOR_API_KEY and CONTEXT_SERVICE_API_KEY in the environment and are required:
+without them every protected route answers 401 and the sweep would pass having read nothing.
+--env-file (repeatable; defaults to the repo's .env and factory/.env when present) adds more secret values to hunt.
 """
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 import urllib.error
 import urllib.request
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
 
-Fetch = Callable[[str, str, dict], "tuple[int, str]"]
-# The orchestrator publishes no OpenAPI document, so its routes are listed here; add more with --extra-route.
-ORCHESTRATOR_ROUTES = (
-    "/api/tasks", "/api/projects", "/api/runs", "/api/attention", "/api/settings/github-auth",
-    "/api/settings/platform", "/api/settings/helper", "/api/github/status", "/api/workers/readiness",
+# Run as a script, sys.path[0] is already this directory; the tests load the file by path and need it added.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _sweep_routes import (  # noqa: E402,F401
+    CONTEXT_COLLECTIONS, DETAIL_ID_LIMIT, ORCHESTRATOR_DETAIL_TEMPLATES, ORCHESTRATOR_ROUTES, UI_ROUTES, Fetch,
+    context_detail_templates, context_openapi, detail_routes, entity_ids, get_routes_from_openapi,
 )
-UI_ROUTES = ("/", "/api/settings/github-auth", "/context-api/providers")
-# Too short to be a credential; matching them would flag every response (the keyless placeholder is "local").
-MIN_VALUE_LENGTH = 8
+from _sweep_sources import (  # noqa: E402,F401
+    API_KEY_VARIABLES, DEFAULT_ENV_FILES, MIN_VALUE_LENGTH, api_key_secrets, collect_secrets, is_placeholder,
+    leaked_names, parse_secrets_file, read_env_file_secrets, require_api_keys,
+)
 
 
 @dataclass(frozen=True)
@@ -40,43 +42,58 @@ class Target:
     base_url: str
     headers: dict
     routes: tuple
+    keyed: bool = True  # the UI proxy sends no key, so its 401s are not a missing-key symptom
 
 
 @dataclass
 class SweepResult:
-    responses: int = 0
+    responses: int = 0  # 2xx only: a 401 read nothing, so it proves nothing
     leaks: list = field(default_factory=list)
-
-
-def parse_secrets_file(text: str) -> dict[str, str]:
-    secrets: dict[str, str] = {}
-    for line in text.splitlines():
-        name, separator, value = line.partition("=")
-        if separator and not name.lstrip().startswith("#"):
-            secrets[name.strip().lower()] = value.strip().strip("'\"")
-    return secrets
-
-
-def leaked_names(secrets: dict[str, str], body: str) -> list[str]:
-    return [name for name, value in secrets.items() if len(value) >= MIN_VALUE_LENGTH and value in body]
+    statuses: Counter = field(default_factory=Counter)
+    target: str = ""
+    keyed: bool = True
 
 
 def sweep_target(target: Target, secrets: dict[str, str], fetch: Fetch) -> SweepResult:
-    result = SweepResult()
+    result = SweepResult(target=target.name, keyed=target.keyed)
     for route in target.routes:
-        _, body = fetch("GET", target.base_url + route, target.headers)
-        result.responses += 1
+        status, body = fetch("GET", target.base_url + route, target.headers)
+        result.statuses[status] += 1
+        result.responses += 1 if 200 <= status < 300 else 0
         result.leaks += [(route, name) for name in leaked_names(secrets, body)]
     return result
 
 
-def get_routes_from_openapi(document: dict) -> tuple:
-    return tuple(path for path, verbs in document.get("paths", {}).items() if "get" in verbs and "{" not in path)
-
-
-def registry_token_route_is_gone(orchestrator_url: str, headers: dict, fetch: Fetch) -> bool:
+def registry_token_route_status(orchestrator_url: str, headers: dict, fetch: Fetch) -> int:
     status, _ = fetch("POST", orchestrator_url + "/api/github/registry-token", headers)
-    return status == 404
+    return status
+
+
+def registry_token_lines(status: int, orchestrator_was_read: bool) -> list[str]:
+    if not orchestrator_was_read:
+        return ["registry-token check skipped: no authenticated orchestrator request succeeded"]
+    if status in (401, 403):
+        return [f"registry-token check INCONCLUSIVE: orchestrator answered {status} (key rejected, not a live route)"]
+    if status != 404:
+        return [f"LEAK /api/github/registry-token still answers (HTTP {status}, expected 404)"]
+    return []
+
+
+def unreadable_lines(results: list[SweepResult]) -> list[str]:
+    lines = []
+    for result in results:
+        rejected = result.statuses[401] + result.statuses[403]
+        if result.responses == 0 or (result.keyed and rejected > result.responses):
+            failures = ", ".join(f"{count} x {status}" for status, count in sorted(result.statuses.items())
+                                 if not 200 <= status < 300)
+            lines.append(f"{result.target}: sweep could not read the API ({failures or 'no responses'})")
+    return lines
+
+
+def status_lines(results: list[SweepResult]) -> list[str]:
+    return [f"{result.target}: {result.responses} read; statuses "
+            + (", ".join(f"{status} x {count}" for status, count in sorted(result.statuses.items())) or "none")
+            for result in results]
 
 
 def report_lines(results: list[SweepResult], secret_count: int) -> list[str]:
@@ -84,7 +101,7 @@ def report_lines(results: list[SweepResult], secret_count: int) -> list[str]:
     if leaks:
         return [f"LEAK {route} contains {name}" for route, name in leaks]
     total = sum(result.responses for result in results)
-    return [f"OK: {total} responses, 0 contained any of {secret_count} secret values"]
+    return [f"OK: {total} responses (2xx), 0 contained any of {secret_count} secret values"]
 
 
 def http_fetch(method: str, url: str, headers: dict) -> tuple[int, str]:
@@ -97,27 +114,25 @@ def http_fetch(method: str, url: str, headers: dict) -> tuple[int, str]:
         return error.code, error.read().decode("utf-8", "replace")
 
 
-def context_routes(context_url: str, headers: dict, fetch: Fetch) -> tuple:
-    status, body = fetch("GET", context_url + "/openapi.json", headers)
-    if status != 200:
-        raise SystemExit(f"context-service OpenAPI unavailable (HTTP {status}); cannot enumerate its routes")
-    return get_routes_from_openapi(json.loads(body))
-
-
-def build_targets(args: argparse.Namespace, fetch: Fetch) -> list[Target]:
-    orch_headers = {"X-Api-Key": os.environ.get("ORCHESTRATOR_API_KEY", "")}
-    ctx_headers = {"X-Api-Key": os.environ.get("CONTEXT_SERVICE_API_KEY", "")}
-    extra = tuple(args.extra_route)
+def build_targets(args: argparse.Namespace, env: dict, fetch: Fetch) -> list[Target]:
+    orch_headers = {"X-Api-Key": env["ORCHESTRATOR_API_KEY"]}
+    ctx_headers = {"X-Api-Key": env["CONTEXT_SERVICE_API_KEY"]}
+    document = context_openapi(args.context, ctx_headers, fetch)
+    orch_routes = ORCHESTRATOR_ROUTES + tuple(args.extra_route)
+    orch_routes += detail_routes(args.orchestrator, orch_headers, fetch, ORCHESTRATOR_DETAIL_TEMPLATES)
+    ctx_routes = get_routes_from_openapi(document)
+    ctx_routes += detail_routes(args.context, ctx_headers, fetch, context_detail_templates(document))
     return [
-        Target("orchestrator", args.orchestrator, orch_headers, ORCHESTRATOR_ROUTES + extra),
-        Target("context-service", args.context, ctx_headers, context_routes(args.context, ctx_headers, fetch)),
-        Target("ui", args.ui, {}, UI_ROUTES),
+        Target("orchestrator", args.orchestrator, orch_headers, orch_routes),
+        Target("context-service", args.context, ctx_headers, ctx_routes),
+        Target("ui", args.ui, {}, UI_ROUTES, keyed=False),
     ]
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--secrets-file", type=Path, required=True)
+    parser.add_argument("--env-file", type=Path, action="append", default=[])
     parser.add_argument("--orchestrator", required=True)
     parser.add_argument("--context", required=True)
     parser.add_argument("--ui", required=True)
@@ -127,14 +142,22 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 def main(argv: list[str], fetch: Fetch = http_fetch) -> int:
     args = parse_args(argv)
-    secrets = parse_secrets_file(args.secrets_file.expanduser().read_text())
-    results = [sweep_target(target, secrets, fetch) for target in build_targets(args, fetch)]
-    print("\n".join(report_lines(results, len(secrets))))
-    orch_headers = {"X-Api-Key": os.environ.get("ORCHESTRATOR_API_KEY", "")}
-    gone = registry_token_route_is_gone(args.orchestrator, orch_headers, fetch)
-    if not gone:
-        print("LEAK /api/github/registry-token still answers (expected 404)")
-    return 1 if (not gone or any(r.leaks for r in results)) else 0
+    require_api_keys(os.environ)
+    secrets = collect_secrets(args, os.environ)
+    results = [sweep_target(target, secrets, fetch) for target in build_targets(args, os.environ, fetch)]
+    orchestrator_headers = {"X-Api-Key": os.environ["ORCHESTRATOR_API_KEY"]}
+    token_status = registry_token_route_status(args.orchestrator, orchestrator_headers, fetch)
+    problems = unreadable_lines(results) + registry_token_lines(token_status, results[0].responses > 0)
+    return print_verdict(results, len(secrets), problems)
+
+
+def print_verdict(results: list[SweepResult], secret_count: int, problems: list[str]) -> int:
+    has_leaks = any(result.leaks for result in results)
+    lines = status_lines(results) + problems
+    if has_leaks or not problems:
+        lines += report_lines(results, secret_count)
+    print("\n".join(lines))
+    return 1 if (has_leaks or problems) else 0
 
 
 if __name__ == "__main__":

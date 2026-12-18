@@ -145,7 +145,7 @@ def test_quality_analysis_unavailable_is_could_not_run_in_the_infra_category():
 
 
 def test_escalation_report_shows_the_infra_cause():
-    from factory.nodes.publish_failed_work import _format_failure_report
+    from factory.nodes._failed_work_pr import _format_failure_report
 
     out = apply_gate_policy_on_failure(_raise(_infra_error()), _GateDef(), {})
     report = _format_failure_report(_state().model_copy(update=out))

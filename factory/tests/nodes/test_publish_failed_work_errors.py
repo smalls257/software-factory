@@ -9,6 +9,7 @@ import httpx
 import pytest
 
 from factory.nodes.publish_failed_work import _push_branch, publish_failed_work_node
+from factory.tests.git_fixtures import clone_with_main, commit_file
 
 _MODULE = "factory.nodes.publish_failed_work"
 
@@ -16,14 +17,15 @@ _MODULE = "factory.nodes.publish_failed_work"
 def _stubs(post):
     return (
         patch(f"{_MODULE}.get_installation_token", return_value="tok"),
-        patch(f"{_MODULE}.os.path.isdir", return_value=False),
+        patch(f"{_MODULE}._has_no_work_to_publish", return_value=False, create=True),
+        patch(f"{_MODULE}._push_branch", return_value=None),
         patch(f"{_MODULE}.httpx.post", side_effect=post),
     )
 
 
 def _publish(state, post):
-    token, isdir, http = _stubs(post)
-    with token, isdir, http:
+    token, has_work, pushed, http = _stubs(post)
+    with token, has_work, pushed, http:
         return publish_failed_work_node(state)
 
 
@@ -35,9 +37,9 @@ def test_unopened_pull_request_is_reported_in_error(base_state):
     state = base_state.model_copy(update={"error": "tests failed"})
     result = _publish(state, _refuse_to_open_pull_request)
     assert result.status.value == "failed"
+    assert result.error.startswith("tests failed")
     assert "publish_failed_work could not publish" in result.error
     assert "github unreachable" in result.error
-    assert "tests failed" in result.error
 
 
 def test_unopened_pull_request_is_reported_without_original_error(base_state):
@@ -137,3 +139,41 @@ def test_a_codespace_clone_is_committed_and_pushed_inside_the_sandbox(base_state
     assert {cid for cid, _ in in_sandbox} == {"cs-1"}
     assert any(" commit " in c for c in commands) and any(" push " in c for c in commands)
     assert all("safe.directory=/workspace/repo" in c for c in commands)
+
+
+def _no_http(*_args, **_kwargs):
+    raise AssertionError("a branch with no commits must not reach GitHub")
+
+
+def test_a_branch_with_no_commits_keeps_the_original_error_and_opens_no_pull_request(base_state, tmp_path, caplog) -> None:
+    clone = clone_with_main(tmp_path)
+    state = base_state.model_copy(update={"workspace": str(clone), "error": "There is no backend to add the endpoint to"})
+    with patch(f"{_MODULE}.get_installation_token", return_value="tok"), \
+         patch(f"{_MODULE}.httpx.post", side_effect=_no_http), patch(f"{_MODULE}.httpx.get", side_effect=_no_http), \
+         caplog.at_level("INFO"):
+        result = publish_failed_work_node(state)
+    assert result.status.value == "failed"
+    assert result.error == "There is no backend to add the endpoint to"
+    assert "nothing to publish (no commits ahead of origin/main)" in caplog.text
+
+
+def test_a_branch_with_commits_still_publishes_and_reports_a_rejected_push(base_state, tmp_path) -> None:
+    clone = clone_with_main(tmp_path)
+    commit_file(clone)
+    state = base_state.model_copy(update={"workspace": str(clone), "error": "tests failed"})
+    with patch(f"{_MODULE}.get_installation_token", return_value="tok"), \
+         patch(f"{_MODULE}._push_branch", return_value="remote rejected"):
+        result = publish_failed_work_node(state)
+    assert result.error.startswith("tests failed")
+    assert "could not publish: push_branch: remote rejected" in result.error
+
+
+def test_unfinished_work_in_the_tree_counts_as_work_to_publish(base_state, tmp_path) -> None:
+    clone = clone_with_main(tmp_path)
+    (clone / "unfinished.py").write_text("x = 1\n")
+    state = base_state.model_copy(update={"workspace": str(clone)})
+    with patch(f"{_MODULE}.get_installation_token", return_value="tok"), \
+         patch(f"{_MODULE}._push_branch", return_value=None), \
+         patch(f"{_MODULE}.httpx.post", side_effect=_refuse_to_open_pull_request):
+        result = publish_failed_work_node(state)
+    assert "could not publish: open_draft_pr" in result.error

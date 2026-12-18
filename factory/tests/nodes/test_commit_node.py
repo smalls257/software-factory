@@ -14,6 +14,7 @@ from __future__ import annotations
 from unittest.mock import patch
 
 from factory.nodes.commit_and_push import commit_and_push_node
+from factory.result import Ok
 
 
 class TestCommitNodeNoChanges:
@@ -22,6 +23,7 @@ class TestCommitNodeNoChanges:
         with (
             patch("factory.nodes.commit_and_push.get_installation_token", return_value="tok"),
             patch("factory.nodes.commit_and_push.commit_and_push", return_value=None),
+            patch("factory.nodes.commit_and_push.count_commits_ahead", return_value=Ok(0)),
         ):
             result = commit_and_push_node(base_state)
 

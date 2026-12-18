@@ -7,7 +7,8 @@ from unittest.mock import MagicMock, patch
 import httpx
 import pytest
 
-from factory.nodes.publish_failed_work import _format_failure_report, publish_failed_work_node
+from factory.nodes._failed_work_pr import _format_failure_report
+from factory.nodes.publish_failed_work import publish_failed_work_node
 
 
 class TestFormatFailureReport:
@@ -28,10 +29,16 @@ class TestFormatFailureReport:
 
 
 class TestEscalateNode:
+    @pytest.fixture(autouse=True)
+    def _clone_with_work(self, base_state, tmp_path):
+        """A run that reached publish_failed_work with a clone; without one there is nothing to publish."""
+        base_state.workspace = str(tmp_path)
+
     def _mock_git(self, returncode: int = 0):
         proc = MagicMock()
         proc.returncode = returncode
         proc.stderr = ""
+        proc.stdout = "1\n"  # one commit ahead of base
         return proc
 
     def test_opens_draft_pr(self, base_state):

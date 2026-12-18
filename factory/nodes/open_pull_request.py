@@ -16,7 +16,7 @@ from factory.git_client import changed_files, commit_log, diff_stat, run_git
 from factory.github_app import get_installation_token
 from factory.github_client import GitHubClient
 from factory.nodes._shared import timed
-from factory.nodes.publish_failed_work import FAILED_LABEL
+from factory.nodes._failed_work_pr import FAILED_LABEL
 from factory.observability import observe_span
 from factory.pull_request_title import title_from_task
 from factory.state import FactoryState
