@@ -1,0 +1,201 @@
+{
+  "description": "Review a pull request, score its risk, merge low-risk ones and wait for approval on the rest. Use when a pull request exists and needs a verdict. Do not use when code still has to be written; use build_feature.",
+  "graph": {
+    "edges": [
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_null"
+        },
+        "source": "agent:pull_request_reviewer@3",
+        "target": "action:post_review_verdict@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "agent:pull_request_reviewer@3",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "review_passed",
+              "op": "eq",
+              "value": true
+            }
+          ]
+        },
+        "source": "action:post_review_verdict@1",
+        "target": "action:score_pull_request_risk@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "review_passed",
+              "op": "neq",
+              "value": true
+            }
+          ]
+        },
+        "source": "action:post_review_verdict@1",
+        "target": "gate:wait_for_approval@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "action:post_review_verdict@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "pr_classification",
+              "op": "eq",
+              "value": "auto_merge"
+            }
+          ]
+        },
+        "source": "action:score_pull_request_risk@1",
+        "target": "action:merge_pull_request@3"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "pr_classification",
+              "op": "neq",
+              "value": "auto_merge"
+            }
+          ]
+        },
+        "source": "action:score_pull_request_risk@1",
+        "target": "gate:wait_for_approval@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "action:score_pull_request_risk@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "pr_merged",
+              "op": "eq",
+              "value": true
+            }
+          ]
+        },
+        "source": "action:merge_pull_request@3",
+        "target": "END"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "pr_outcome",
+              "op": "eq",
+              "value": "awaiting required human review"
+            }
+          ]
+        },
+        "source": "action:merge_pull_request@3",
+        "target": "END"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "action:merge_pull_request@3",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "gate_passed",
+              "op": "eq",
+              "value": true
+            }
+          ]
+        },
+        "source": "gate:wait_for_approval@1",
+        "target": "action:merge_pull_request@3"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "gate:wait_for_approval@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "always": true
+        },
+        "source": "action:ask_for_help@1",
+        "target": "END"
+      }
+    ],
+    "entry_node": "agent:pull_request_reviewer@3",
+    "nodes": [
+      "agent:pull_request_reviewer@3",
+      "action:post_review_verdict@1",
+      "action:score_pull_request_risk@1",
+      "action:merge_pull_request@3",
+      "gate:wait_for_approval@1",
+      "action:ask_for_help@1"
+    ]
+  },
+  "name": "review_pull_request",
+  "outputs": [
+    "review_passed",
+    "review_summary",
+    "pr_classification",
+    "pr_merged",
+    "pr_outcome"
+  ],
+  "params": {},
+  "title": "Review a pull request",
+  "version": 6
+}

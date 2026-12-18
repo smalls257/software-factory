@@ -1,0 +1,49 @@
+# {{ service_name }}.Infrastructure — AGENTS.md
+
+Infrastructure implements external-service interfaces from Application:
+email, blob storage, SMS, third-party APIs, background jobs, etc.
+It knows about the outside world; Application does not.
+
+## What belongs here
+- Implementations of `IEmailService`, `IFileStorage`, `IPaymentGateway`, etc.
+- HTTP clients to third-party APIs
+- `InfrastructureExtensions` — registers all infrastructure services
+
+## Structure
+```
+src/{{ service_name }}.Infrastructure/
+  Email/           ← SmtpEmailService : IEmailService
+  Storage/         ← S3FileStorage : IFileStorage
+  Http/            ← typed HttpClient wrappers
+  InfrastructureExtensions.cs
+```
+
+## Implementation conventions
+```csharp
+// Interface is defined in Application.Interfaces — implement it here
+public class SmtpEmailService(IOptions<SmtpOptions> options) : IEmailService
+{
+    public async Task SendAsync(string to, string subject, string body, CancellationToken ct)
+    {
+        // real SMTP send
+    }
+}
+```
+
+## Registration (InfrastructureExtensions.cs)
+```csharp
+public static IServiceCollection AddInfrastructure(
+    this IServiceCollection services, IConfiguration config)
+{
+    services.Configure<SmtpOptions>(config.GetSection("Smtp"));
+    services.AddScoped<IEmailService, SmtpEmailService>();
+    return services;
+}
+```
+
+Call `builder.Services.AddInfrastructure(builder.Configuration)` in `Api/Program.cs`.
+
+## Rules
+- Never import from Persistence — no cross-layer coupling between Infrastructure and Persistence
+- Always inject `IOptions<T>` for configuration, not raw `IConfiguration`
+- Wrap third-party SDK exceptions in domain exceptions before surfacing to Application

@@ -1,0 +1,31 @@
+{
+  "content_hash": "68945ce86e96f09963ff5e7e729e17c84e52440dcb3de7db193028d58e749154",
+  "description": "Restores a .NET project, builds it, verifies its formatting and runs dotnet test inside the sandbox, then smoke-tests the Dockerfile when the repository has one. Reports passed, failed or could_not_run. A workspace with no solution or project file is could_not_run and a run with no tests is failed. Use when a .NET change needs a deterministic verdict before review. Do not use for other stacks.",
+  "function_ref": "factory.nodes.check_dotnet.check_dotnet_node",
+  "gate_policy": "fail_closed",
+  "history": {
+    "1": "68945ce86e96f09963ff5e7e729e17c84e52440dcb3de7db193028d58e749154"
+  },
+  "name": "check_dotnet",
+  "node_type": "gate",
+  "operation_summary": "",
+  "reads": [
+    "workspace",
+    "container_id"
+  ],
+  "required_secrets": [],
+  "tags": [
+    "check",
+    "dotnet"
+  ],
+  "title": "Check .NET project",
+  "version": 1,
+  "writes": [
+    "check_outcome",
+    "check_report",
+    "gate_passed",
+    "error",
+    "error_category",
+    "test_summary"
+  ]
+}

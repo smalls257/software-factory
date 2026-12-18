@@ -1,0 +1,11 @@
+rules:
+  - id: FACTORY-SANDBOX-R002-no-direct-docker-run
+    pattern-regex: 'subprocess\.(run|Popen|call)\(\s*\[\s*"docker"\s*,\s*"run"'
+    paths:
+      include:
+        - "factory/**"
+      exclude:
+        - "factory/sandbox/egress_proxy.py"
+    message: "FACTORY-SANDBOX-R002: Direct 'docker run' container creation lives in factory.sandbox.egress_proxy (sandboxes use docker compose in agent_workspace.docker)."
+    languages: [python]
+    severity: ERROR

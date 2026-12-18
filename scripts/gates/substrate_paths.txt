@@ -1,0 +1,65 @@
+# SF-SUBSTRATE-R001 — the runtime substrate freeze manifest.
+#
+# expires: 2027-01-31
+# owner: composition-core maintainers — Phase 3 close-out
+# reason: The freeze is scoped to the identity-reconciliation plan. It is reviewed at Phase 3 close-out, when the composition core either proved separable from the substrate or did not.
+#
+# Violation prevented: Distributed Monolith, in its rewrite-by-accretion form.
+# The plan's HARD RULE is that the moment a composition change requires substrate
+# edits, the layers have been proven inseparable and this has become the full
+# rewrite that was explicitly rejected. That name dictates a gate on WHERE THE
+# DIFF LANDS, not on what the code says — no code-quality rule can express "this
+# file holds years of accumulated production fixes".
+#
+# HOW IT BEHAVES: a PR touching any path below fails unless it carries the
+# `substrate-change` label. The label is the DESIGNED PATH, not a workaround —
+# it is an auditable artifact that a commit message cannot fake by accident.
+# Expect this to fire on Phase 0's own work: the egress fix touches
+# temporal_activities/ and the boot fix touches migrations/. That is the gate
+# working. Each use is enumerated with its reason in the phase close-out.
+#
+# INTERACTION WITH SF-MIG-R001: a Phase 3 registry migration needs BOTH the
+# `substrate-change` label AND SF-MIG-R001 compliance (scoped identity, real
+# provenance). The two gates are complementary, not contradictory: one asks "may
+# you touch this layer at all", the other "is the schema you are adding sound".
+#
+# Editing THIS FILE also requires the label — otherwise the freeze could be
+# lifted by the same PR that violates it.
+#
+# Every entry below was VERIFIED to exist. Three globs from an earlier draft were
+# vacuous and are deliberately absent: `factory/src/**` and `factory/worker*`
+# match nothing (the worker is temporal_worker.py plus factory/docker/), and
+# there is no Infrastructure/Auth/ or Persistence/Migrations/ directory.
+# scripts/gates/check_substrate_diff.py asserts every entry still resolves — a
+# freeze manifest pointing at moved files is green because it guards nothing.
+
+# ── Execution substrate ────────────────────────────────────────────────────
+factory/cycle_runner.py
+factory/worker_loop.py
+
+# ── Sandbox + isolation ──────────────────────────────────────────────────────
+factory/sandbox/
+factory/isolation/
+factory/agent_workspace/docker.py
+
+# ── Worker + container images ────────────────────────────────────────────────
+factory/docker/
+factory/scripts/start-worker.sh
+docker-compose.yml
+orchestrator/Dockerfile
+orchestrator/Dockerfile.scheduler
+context-service/Dockerfile
+
+# ── Schema history (append-only; see SF-MIG-R001) ────────────────────────────
+context-service/migrations/
+orchestrator/src/FactoryOrchestrator.Infrastructure/Persistence/Migrations.cs
+
+# ── Auth / security / cycle-lease chokepoints ────────────────────────────────
+orchestrator/src/FactoryOrchestrator.Infrastructure/Security/
+orchestrator/src/FactoryOrchestrator.Infrastructure/Persistence/PostgresCycleLeaseRepository.cs
+orchestrator/src/FactoryOrchestrator.Api/Security/
+factory/_orchestrator_auth.py
+factory/_context_service_auth.py
+
+# ── The freeze manifest itself ───────────────────────────────────────────────
+scripts/gates/substrate_paths.txt

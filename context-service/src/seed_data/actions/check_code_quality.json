@@ -1,0 +1,34 @@
+{
+  "content_hash": "afde1228984b870d712fdce9e407cf8a3246e227804464442062095b1dd69db3",
+  "description": "Measures the files changed by the last commit for cyclomatic complexity, function length, file length and maintainability, and reports passed, failed or could_not_run. Broken thresholds are failed; a missing or crashed analyzer, or source that could not be measured, is could_not_run. A change with no source files passes. Use when changed code needs a structure check before tests or review. Do not use as a substitute for tests or lint.",
+  "function_ref": "factory.nodes.check_code_quality.check_code_quality_node",
+  "gate_policy": "fail_closed",
+  "history": {
+    "1": "afde1228984b870d712fdce9e407cf8a3246e227804464442062095b1dd69db3"
+  },
+  "name": "check_code_quality",
+  "node_type": "evaluator",
+  "operation_summary": "",
+  "reads": [
+    "workspace",
+    "container_id"
+  ],
+  "required_secrets": [],
+  "tags": [
+    "check",
+    "quality"
+  ],
+  "title": "Check code quality",
+  "version": 1,
+  "writes": [
+    "quality_passed",
+    "quality_feedback",
+    "quality_attempt",
+    "quality_results",
+    "check_outcome",
+    "check_report",
+    "gate_passed",
+    "error",
+    "error_category"
+  ]
+}

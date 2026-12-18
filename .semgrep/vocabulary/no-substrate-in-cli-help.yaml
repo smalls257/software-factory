@@ -1,0 +1,50 @@
+# SF-HIDE-R001 (CLI half) — substrate terms banned from user-facing CLI text.
+#
+# Violation prevented: Leaky Narrative. Implementation strata bleeding through
+# the product interface is what forces an operator to learn the runtime tower in
+# order to use the platform. The name confines this rule to the PRESENTATION
+# boundary — `help=` strings, which are literally what the user reads — and
+# explicitly NOT to wire-field access or backend identifiers. That distinction is
+# load-bearing: Phase 2 is presentation-only, and a rule that fired on
+# `run.blueprint_name` would demand exactly the migrations the plan forbids.
+#
+# WHY SEMGREP HERE BUT ESLINT FOR THE FRONTEND: Python string literals are clean
+# to pattern-match. JSX is not — semgrep's pattern-regex is raw text and cannot
+# select a JSXText node, so on the frontend it fires on API-client types and
+# imports, and that noise inside changed files is what trains `nosemgrep`. The
+# frontend half of SF-HIDE-R001 is therefore an ESLint `no-restricted-syntax`
+# rule in frontend/eslint.config.mjs, not a rule in this pack.
+#
+# EXPLICITLY OUT OF SCOPE: no rule here asserts a TARGET name (Loop / Harness /
+# Skill). The 9 renames are deferred until the Phase 3 model exists; a gate that
+# enforced a name before the model that gives it meaning would conceal the
+# incoherence rather than fix it. This pack only stops the substrate leaking.
+#
+# LANDING MODE: changed_files_only (`--baseline-commit` in CI). MEASURED 2
+# pre-existing leaks at landing, both in factory/runner.py — they are the Phase 2
+# burn-down list, not a reason to red-line the tree today.
+rules:
+  - id: SF-HIDE-R001-cli-help-names-the-substrate
+    # A single pattern-regex, not a `patterns:` composition. The `help=` prefix is
+    # what makes this precise enough: it anchors the match to an argparse/typer
+    # option's user-visible text rather than to any occurrence of the word.
+    pattern-regex: '(?i)help\s*=\s*[''"][^''"]*\b(temporal|workflow[ _]?id|activit(y|ies)|docker|container|redis|postgres|postgresql|asyncpg|celery|schema_migrations|xadd|backplane)\b'
+    paths:
+      include:
+        - "factory/"
+        - "context-service/"
+        - "sdk/"
+      exclude:
+        - "**/tests/"
+        - "**/characterization/"
+    message: >-
+      SF-HIDE-R001: this CLI help string names the runtime substrate. The user of
+      a Loop platform should not have to know that events travel over Redis or
+      that sandboxes are Docker containers in order to read `--help`. Describe the
+      CAPABILITY in product language ("publish run events back to the dashboard",
+      "run in an isolated sandbox"), not the mechanism. If the mechanism genuinely
+      must be user-visible (an operator flag that selects a backend), move it
+      under an explicitly operator-facing command group and exclude that path here
+      with a one-line reason.
+    languages: [python]
+    severity: ERROR

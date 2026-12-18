@@ -1,0 +1,50 @@
+# AGENTS.md — {{ repo }}
+
+## Stack
+- Language: C# (.NET 9)
+- Architecture: Clean Architecture
+- Solution: `{{ service_name }}.sln` at the repo root
+
+## Projects
+```
+src/
+  {{ service_name }}.Domain/         ← entities, value objects, domain events (no external deps)
+  {{ service_name }}.Application/    ← use cases, interfaces, DTOs, validators
+  {{ service_name }}.Infrastructure/ ← external service implementations (email, storage, etc.)
+  {{ service_name }}.Persistence/    ← EF Core DbContext, repositories, migrations
+  {{ service_name }}.Api/            ← HTTP controllers, middleware, DI wiring
+tests/
+  {{ service_name }}.UnitTests/      ← xUnit unit tests (Application + Domain)
+  {{ service_name }}.E2ETests/       ← xUnit integration/E2E tests via HttpClient
+```
+
+## Commands
+- Build: `dotnet build` (run from repo root)
+- Test: `dotnet test`
+- Format: `dotnet format`
+- New migration: `dotnet ef migrations add {Name} --project src/{{ service_name }}.Persistence --startup-project src/{{ service_name }}.Api`
+
+## Dependency rules
+```
+Domain         ← no dependencies
+Application    ← Domain
+Persistence    ← Application
+Infrastructure ← Application
+Api            ← Application + Persistence + Infrastructure
+UnitTests      ← Application + Domain
+E2ETests       ← Api (via TestServer)
+```
+
+Never reference a higher layer from a lower one. Domain must not import from Application.
+Application must not import from Infrastructure or Persistence.
+
+## Rules
+1. Read the AGENTS.md in the project/directory you are working in before writing code
+2. Follow existing patterns — find a similar file and match its structure exactly
+3. Never modify `tests/` unless the task explicitly says to write tests
+4. `dotnet build` must exit 0 before you finish
+5. Register new services in `src/{{ service_name }}.Api/Program.cs` following the existing pattern
+
+## Boundaries
+- Do not modify `.github/`, `Dockerfile`, `docker-compose.yml`, or `.factory/`
+- Do not add NuGet packages without explicit instruction

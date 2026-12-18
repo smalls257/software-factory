@@ -1,0 +1,28 @@
+{
+  "content_hash": "64564722b68c8bc973f11fcd65c07c88e42faefa5d0ef1aaca030e7427c21204",
+  "description": "Stages every change in the workspace, commits it with a factory-tagged message and force-pushes the branch. Use when the coder has finished and the branch needs the work before a pull request opens. Do not use to open the pull request (open_pull_request does that).",
+  "function_ref": "factory.nodes.commit_and_push.commit_and_push_node",
+  "gate_policy": null,
+  "history": {
+    "1": "64564722b68c8bc973f11fcd65c07c88e42faefa5d0ef1aaca030e7427c21204"
+  },
+  "name": "commit_and_push",
+  "node_type": "action",
+  "operation_summary": "Stages all changes, commits with a [factory:commit] tagged message, and force-pushes. Fails loudly (sets error) on no changes or on a git/push failure. Writes last_commit_sha.",
+  "reads": [
+    "workspace",
+    "branch",
+    "repo"
+  ],
+  "required_secrets": [],
+  "tags": [
+    "pipeline",
+    "standard"
+  ],
+  "title": "Commit and push",
+  "version": 1,
+  "writes": [
+    "last_commit_sha",
+    "error"
+  ]
+}

@@ -1,0 +1,33 @@
+# Why this file exists: Git for Windows defaults to core.autocrlf=true, which checks shell scripts
+# and Dockerfiles out with CRLF. A CRLF shebang ("/bin/bash^M: bad interpreter") then kills the
+# worker and every sandbox container at start, and a CRLF SQL file could change a migration checksum.
+# Windows is supported through WSL2 only, but a clone made from Windows tooling must still be exact.
+* text=auto eol=lf
+
+# Everything a Linux container or shell executes must stay LF whatever the checkout settings say.
+*.sh text eol=lf
+*.py text eol=lf
+*.sql text eol=lf
+*.j2 text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.toml text eol=lf
+*.template text eol=lf
+*.conf text eol=lf
+*.mjs text eol=lf
+Dockerfile text eol=lf
+Dockerfile.* text eol=lf
+*.dockerignore text eol=lf
+docker-compose*.yml text eol=lf
+entrypoint* text eol=lf
+scripts/hooks/* text eol=lf
+
+# Never rewrite line endings inside binary assets.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary

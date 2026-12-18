@@ -1,0 +1,29 @@
+rules:
+  - id: ORCH-MCP-R003
+    pattern: global using $ALIAS = $TYPE;
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Mcp/"
+    message: "ORCH-MCP-R003: No global using re-exports in Mcp."
+    languages: [csharp]
+    severity: ERROR
+
+  - id: ORCH-MCP-R009
+    patterns:
+      - pattern-either:
+          - pattern: using Dapper;
+          - pattern: using Npgsql;
+          - pattern: using Temporalio;
+          - pattern: using Temporalio.$X;
+          - pattern: using StackExchange.Redis;
+          - pattern: using StackExchange.Redis.$X;
+          - pattern: using FactoryOrchestrator.Infrastructure;
+          - pattern: using FactoryOrchestrator.Infrastructure.$X;
+          - pattern: using FactoryOrchestrator.Application;
+          - pattern: using FactoryOrchestrator.Application.$X;
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Mcp/"
+    message: "ORCH-MCP-R009: Mcp must not import Infrastructure, Application, or infra packages."
+    languages: [csharp]
+    severity: ERROR

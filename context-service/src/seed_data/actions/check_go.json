@@ -1,0 +1,31 @@
+{
+  "content_hash": "2905af567b6a05316de30b93c6deb9e6b8597bdc0e2934f64f9e74e68c8eed58",
+  "description": "Downloads the modules of a Go project, builds it, vets it and runs go test inside the sandbox, and reports passed, failed or could_not_run. A run that finishes no tests is failed. Use when a Go change needs a deterministic verdict before review. Do not use for other stacks or for lint beyond go vet (version 1 has none).",
+  "function_ref": "factory.nodes.check_go.check_go_node",
+  "gate_policy": "fail_closed",
+  "history": {
+    "1": "2905af567b6a05316de30b93c6deb9e6b8597bdc0e2934f64f9e74e68c8eed58"
+  },
+  "name": "check_go",
+  "node_type": "gate",
+  "operation_summary": "",
+  "reads": [
+    "workspace",
+    "container_id"
+  ],
+  "required_secrets": [],
+  "tags": [
+    "check",
+    "go"
+  ],
+  "title": "Check Go project",
+  "version": 1,
+  "writes": [
+    "check_outcome",
+    "check_report",
+    "gate_passed",
+    "error",
+    "error_category",
+    "test_summary"
+  ]
+}

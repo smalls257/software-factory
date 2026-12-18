@@ -1,0 +1,47 @@
+rules:
+  - id: ORCH-INFRA-R002
+    patterns:
+      - pattern-either:
+          - pattern: using FactoryOrchestrator.Application;
+          - pattern: using FactoryOrchestrator.Application.$X;
+          - pattern: using FactoryOrchestrator.Api;
+          - pattern: using FactoryOrchestrator.Api.$X;
+          - pattern: using FactoryOrchestrator.Mcp;
+          - pattern: using FactoryOrchestrator.Mcp.$X;
+          - pattern: using MediatR;
+          - pattern: using Mediator;
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Infrastructure/"
+    message: "ORCH-INFRA-R002: Infrastructure must not import Application, Api, Mcp, or MediatR."
+    languages: [csharp]
+    severity: ERROR
+
+  - id: ORCH-INFRA-R005
+    patterns:
+      - pattern: |
+          catch (Exception $EX) { ... }
+      - pattern-not: |
+          catch (Exception $EX) { ... throw; }
+      - pattern-not: |
+          catch (Exception $EX) { ... throw $SOMETHING; }
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Infrastructure/"
+    message: "ORCH-INFRA-R005: No broad catch(Exception) returning normally in Infrastructure."
+    languages: [csharp]
+    severity: ERROR
+
+  - id: ORCH-INFRA-R013
+    patterns:
+      - pattern-either:
+          - pattern: $LOGGER.LogInformation($"...");
+          - pattern: $LOGGER.LogWarning($"...");
+          - pattern: $LOGGER.LogError($"...");
+          - pattern: $LOGGER.LogDebug($"...");
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Infrastructure/"
+    message: "ORCH-INFRA-R013: Use structured placeholders in logger calls."
+    languages: [csharp]
+    severity: ERROR

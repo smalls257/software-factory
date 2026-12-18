@@ -1,0 +1,31 @@
+{
+  "content_hash": "703391ebf0f6bafa6f44e03dae8d4eabf88e25f4c50c3b3b7fef70ce302f4dcb",
+  "description": "Installs a Python project, compiles it and runs pytest inside the sandbox, and reports passed, failed or could_not_run. A run with no tests is failed. Use when a Python change needs a deterministic verdict before review. Do not use for other stacks or for lint and type checks (version 1 has neither).",
+  "function_ref": "factory.nodes.check_python.check_python_node",
+  "gate_policy": "fail_closed",
+  "history": {
+    "1": "703391ebf0f6bafa6f44e03dae8d4eabf88e25f4c50c3b3b7fef70ce302f4dcb"
+  },
+  "name": "check_python",
+  "node_type": "gate",
+  "operation_summary": "",
+  "reads": [
+    "workspace",
+    "container_id"
+  ],
+  "required_secrets": [],
+  "tags": [
+    "check",
+    "python"
+  ],
+  "title": "Check Python project",
+  "version": 1,
+  "writes": [
+    "check_outcome",
+    "check_report",
+    "gate_passed",
+    "error",
+    "error_category",
+    "test_summary"
+  ]
+}

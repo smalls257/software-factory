@@ -1,0 +1,24 @@
+# Buffer + Shield — transport-agnostic agent_workspace seam.
+#
+# Violation prevented: Leaky Narrative / Infected Core. Hardcoding ["docker", "exec", ...]
+# outside factory/agent_workspace/docker.py couples callers to a local Docker socket
+# and breaks remote workspace backends (local, codespaces).
+rules:
+  - id: FACTORY-SANDBOX-R004-no-direct-docker-exec
+    pattern-either:
+      - pattern: '["docker", "exec", ...]'
+      - pattern: '("docker", "exec", ...)'
+    paths:
+      include:
+        - "factory/"
+      exclude:
+        - "factory/agent_workspace/docker.py"
+        - "factory/tests/"
+        - "factory/characterization/"
+    message: >-
+      FACTORY-SANDBOX-R004: Direct "docker exec" invocation outside
+      factory/agent_workspace/docker.py breaks the transport-agnostic
+      agent_workspace seam (local / docker / codespaces). Route sandbox
+      execution and file I/O through factory.agent_workspace instead.
+    languages: [python]
+    severity: ERROR

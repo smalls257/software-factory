@@ -1,0 +1,22 @@
+{
+  "content_hash": "a617c4a9fa50bef478285e2870aff0325a2f998ed5d42fe11a2562c928ada0af",
+  "description": "Runs one or more agents with full tool access and records their results. Use when a loop step needs an agent to do open-ended work. Do not use for fixed commands, deploys or health checks.",
+  "function_ref": "factory.catalog_nodes.run_agents.NODE_IMPL.run",
+  "gate_policy": null,
+  "history": {
+    "1": "a617c4a9fa50bef478285e2870aff0325a2f998ed5d42fe11a2562c928ada0af"
+  },
+  "name": "run_agents",
+  "node_type": "action",
+  "operation_summary": "",
+  "reads": [],
+  "required_secrets": [],
+  "tags": [
+    "agents"
+  ],
+  "title": "Run agents",
+  "version": 1,
+  "writes": [
+    "agent_output"
+  ]
+}

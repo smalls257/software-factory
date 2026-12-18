@@ -1,0 +1,161 @@
+{
+  "description": "Build an image, deploy it with Docker Compose on this machine, check health, and roll back on failure. Use when an app should run on the local Docker host. Do not use for a remote server; use deploy_over_ssh_with_rollback.",
+  "graph": {
+    "edges": [
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_null"
+        },
+        "source": "action:build_docker_image@2",
+        "target": "action:deploy_to_local_docker@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "action:build_docker_image@2",
+        "target": "action:open_issue@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_null"
+        },
+        "source": "action:deploy_to_local_docker@1",
+        "target": "action:check_health_url@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "action:deploy_to_local_docker@1",
+        "target": "action:rollback_local_docker@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "could_not_run"
+            },
+            {
+              "field": "error",
+              "op": "is_not_null"
+            }
+          ]
+        },
+        "source": "action:check_health_url@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "failed"
+            },
+            {
+              "field": "error",
+              "op": "is_not_null"
+            }
+          ]
+        },
+        "source": "action:check_health_url@1",
+        "target": "action:rollback_local_docker@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "passed"
+            },
+            {
+              "field": "error",
+              "op": "is_null"
+            }
+          ]
+        },
+        "source": "action:check_health_url@1",
+        "target": "END"
+      },
+      {
+        "condition": {
+          "always": true
+        },
+        "source": "action:rollback_local_docker@1",
+        "target": "action:open_issue@1"
+      },
+      {
+        "condition": {
+          "always": true
+        },
+        "source": "action:open_issue@1",
+        "target": "END"
+      },
+      {
+        "condition": {
+          "always": true
+        },
+        "source": "action:ask_for_help@1",
+        "target": "END"
+      }
+    ],
+    "entry_node": "action:build_docker_image@2",
+    "nodes": [
+      {
+        "params": {
+          "context_path": ".",
+          "image": "factory/local-app",
+          "registry": "localhost:5500"
+        },
+        "ref": "action:build_docker_image@2"
+      },
+      {
+        "params": {
+          "compose_path": "/var/factory/deploys/local-app/docker-compose.yml",
+          "compose_template": "services:\n  app:\n    image: {artifact_ref}\n    restart: unless-stopped\n    ports:\n      - \"18080:8080\"\n",
+          "url": "http://localhost:18080"
+        },
+        "ref": "action:deploy_to_local_docker@1"
+      },
+      {
+        "params": {
+          "timeout_seconds": 30,
+          "url": "http://localhost:18080/health"
+        },
+        "ref": "action:check_health_url@1"
+      },
+      {
+        "params": {
+          "compose_path": "/var/factory/deploys/local-app/docker-compose.yml"
+        },
+        "ref": "action:rollback_local_docker@1"
+      },
+      {
+        "params": {
+          "labels": [
+            "lifecycle-failure",
+            "deploy",
+            "localhost"
+          ],
+          "repo": "factory/local-app",
+          "title": "deploy_to_local_docker_with_rollback failed"
+        },
+        "ref": "action:open_issue@1"
+      },
+      "action:ask_for_help@1"
+    ]
+  },
+  "name": "deploy_to_local_docker_with_rollback",
+  "outputs": [],
+  "params": {},
+  "title": "Deploy to local Docker with rollback",
+  "version": 1
+}

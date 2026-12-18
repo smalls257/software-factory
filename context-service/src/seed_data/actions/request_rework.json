@@ -1,0 +1,35 @@
+{
+  "content_hash": "a9ed5af66dd86427180e2ceb59c954944b54a8395312060f167e3ff2eefe0b50",
+  "description": "Turns a failed check or a rejected review into feedback and counts the attempt; rework_target says whether the coder (code) or the test writer (tests) should act, tests when every review finding asks for tests (fix_by). Past the limit it fails instead. Use when a loop should let the coder fix what a check or reviewer found. Do not use when a check could not run; the coder cannot fix that (ask_for_help does that).",
+  "function_ref": "factory.catalog_nodes.request_rework.NODE_IMPL.run",
+  "gate_policy": null,
+  "history": {
+    "1": "81d3dd04c41134f42351c866d7e3e64a7cd17447ead4395c515ba60b9445b426",
+    "2": "0efea3e768004b3bddeb9ade98994ade7b43a8215a1cb6f2d125f3faaeb6ea34",
+    "3": "a9ed5af66dd86427180e2ceb59c954944b54a8395312060f167e3ff2eefe0b50"
+  },
+  "name": "request_rework",
+  "node_type": "action",
+  "operation_summary": "",
+  "reads": [
+    "error",
+    "check_outcome",
+    "check_report",
+    "review_summary",
+    "review_findings",
+    "rework_count"
+  ],
+  "required_secrets": [],
+  "tags": [
+    "routing"
+  ],
+  "title": "Request rework",
+  "version": 3,
+  "writes": [
+    "rework_count",
+    "feedback_reason",
+    "rework_target",
+    "error",
+    "error_category"
+  ]
+}

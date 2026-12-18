@@ -1,0 +1,411 @@
+rules:
+  # `raise $SOMETHING from $CAUSE` pattern-not added alongside
+  # factory/publisher.py's fix (task 9, 2026-07-27-unbreak-safety-cluster):
+  # it is a distinct AST shape from `raise $SOMETHING` in Semgrep's Python
+  # grammar, so the original pattern-not never matched idiomatic
+  # `raise ... from exc` re-raises — a false positive against the rule's own
+  # stated intent (a bare except that RETURNS NORMALLY, i.e. does not
+  # propagate). This closes that gap for every file the rule covers.
+  #
+  # The counted-and-logged exemption that USED to live here as a fifth
+  # pattern-not was removed (round-1 review, Critical 2): its trailing `...`
+  # after `logger.error(...)` admitted an arbitrary tail, including exactly
+  # the fabricated-success return this rule exists to catch, e.g.
+  # `counter += 1; logger.error(...); return {"ok": True}` matched and was
+  # wrongly exempted. That exemption now lives in the separate
+  # FACTORY-ROOT-R010-PUBLISHER rule below, scoped to factory/publisher.py
+  # only — a shape-based exemption is verified correct for the two blocks
+  # it was written for, but shape-matching subtleties (see that rule's
+  # comment) are not something to trust across every file in the layer, so
+  # path-scoping — not pattern precision alone — is what keeps this rule's
+  # blast radius equal to zero everywhere else.
+  #
+  # UNBOUND except widening (final whole-branch review, condition 1,
+  # 2026-07-27-unbreak-safety-cluster): every pattern below anchored on
+  # `except Exception as $EX:`. Semgrep's Python grammar treats a bare
+  # `except Exception:` (no `as` binding) as a DIFFERENT AST node, so the
+  # rule was blind to the more common idiom — verified empirically: a bound
+  # handler with `logger.error` + `return {"ok": True}` fired, the identical
+  # handler with the `as e` removed produced zero findings, and
+  # `except Exception: pass` also produced zero findings. Every branch is
+  # now duplicated via `pattern-either` for the bound and unbound forms so
+  # neither shape is a blind spot. The planted-violation tests in
+  # scripts/tests/test_guardrail_rules_fire.py cover both shapes.
+  - id: FACTORY-ROOT-R010
+    patterns:
+      - pattern-either:
+          - pattern: |
+              try:
+                  ...
+              except Exception as $EX:
+                  ...
+          - pattern: |
+              try:
+                  ...
+              except Exception:
+                  ...
+      - pattern-not: |
+          try:
+              ...
+          except Exception as $EX:
+              ...
+              raise
+      - pattern-not: |
+          try:
+              ...
+          except Exception:
+              ...
+              raise
+      - pattern-not: |
+          try:
+              ...
+          except Exception as $EX:
+              ...
+              raise $SOMETHING
+      - pattern-not: |
+          try:
+              ...
+          except Exception:
+              ...
+              raise $SOMETHING
+      - pattern-not: |
+          try:
+              ...
+          except Exception as $EX:
+              ...
+              raise $SOMETHING from $CAUSE
+      - pattern-not: |
+          try:
+              ...
+          except Exception:
+              ...
+              raise $SOMETHING from $CAUSE
+    paths:
+      include:
+        - "factory/*.py"
+      exclude:
+        - "factory/tests/"
+        - "factory/nodes/"
+        - "factory/pipeline/"
+        - "factory/publisher.py"
+        - "factory/run_registry.py"
+        - "factory/observability.py"
+        - "factory/worker_crash_budget.py"
+    message: "FACTORY-ROOT-R010: Bare except Exception that returns normally in root layer."
+    languages: [python]
+    severity: ERROR
+
+  # factory/publisher.py's two counted-and-logged blocks (the connect swallow
+  # is gone — it raises now — and the _publish xadd swallow) are not a Silent
+  # Fallback: the failure is counted in-process (never Redis-backed), logged at ERROR,
+  # and surfaced at run completion; Temporal accumulates the count in workflow state,
+  # satisfying Sensor without re-raising (a run must not die over telemetry).
+  # This exemption is its OWN rule, scoped to this one file (paths.include
+  # below), not a pattern-not folded into the general FACTORY-ROOT-R010 above.
+  #
+  # Round-1 review, Critical 2: dropping the trailing `...` after
+  # `logger.error(...)` — the first thing tried — measurably did NOT close the
+  # gap. Semgrep's ellipsis-terminated statement-sequence patterns are not
+  # anchored to the end of the block; a pattern-not written to end at
+  # `logger.error(...)` still matched blocks with a fabricated-success
+  # `return` AFTER it (confirmed empirically with bound and unbound probes:
+  # they fire the same way with or without the trailing `...`).
+  # Trailing-`...` removal is kept for readability but is NOT what
+  # makes this rule correct.
+  #
+  # What actually closes it: the nested pattern-not below excludes "counter+log
+  # shape AND NOT return" — i.e. it is exempt only when the block ALSO has no
+  # return statement anywhere. (Semgrep's pattern-either does not accept
+  # pattern-not branches in this version, hence the nested `patterns:`/
+  # `pattern-not` form instead of a flatter either/or.) A counted-and-logged
+  # handler that also fabricates a return value is exactly the Silent
+  # Fallback this rule exists to catch, counter or no counter.
+  # Path-scoping to publisher.py is kept as a second, independent layer: even
+  # with the return-check, a shape-based exemption is only as trustworthy as
+  # this task's own review of the two blocks it was written for, and scoping
+  # means no unrelated file can ever be affected by a shape nuance found later.
+  #
+  # Bound/unbound: publisher.py's two exempted blocks both bind (`as exc`)
+  # today, but the pattern-either below covers the unbound form too so a
+  # future handler in this file isn't silently exempted-or-missed by an
+  # accident of binding style (final whole-branch review, condition 1).
+  - id: FACTORY-ROOT-R010-PUBLISHER
+    patterns:
+      - pattern-either:
+          - pattern: |
+              try:
+                  ...
+              except Exception as $EX:
+                  ...
+          - pattern: |
+              try:
+                  ...
+              except Exception:
+                  ...
+      - pattern-not: |
+          try:
+              ...
+          except Exception as $EX:
+              ...
+              raise
+      - pattern-not: |
+          try:
+              ...
+          except Exception:
+              ...
+              raise
+      - pattern-not: |
+          try:
+              ...
+          except Exception as $EX:
+              ...
+              raise $SOMETHING
+      - pattern-not: |
+          try:
+              ...
+          except Exception:
+              ...
+              raise $SOMETHING
+      - pattern-not: |
+          try:
+              ...
+          except Exception as $EX:
+              ...
+              raise $SOMETHING from $CAUSE
+      - pattern-not: |
+          try:
+              ...
+          except Exception:
+              ...
+              raise $SOMETHING from $CAUSE
+      - pattern-not:
+          patterns:
+            - pattern-either:
+                - pattern: |
+                    try:
+                        ...
+                    except Exception as $EX:
+                        ...
+                        $COUNTER += 1
+                        ...
+                        logger.error(...)
+                - pattern: |
+                    try:
+                        ...
+                    except Exception:
+                        ...
+                        $COUNTER += 1
+                        ...
+                        logger.error(...)
+            - pattern-not: |
+                try:
+                    ...
+                except Exception as $EX:
+                    ...
+                    return ...
+            - pattern-not: |
+                try:
+                    ...
+                except Exception:
+                    ...
+                    return ...
+    paths:
+      include:
+        - "factory/publisher.py"
+    message: "FACTORY-ROOT-R010: Bare except Exception that returns normally in root layer."
+    languages: [python]
+    severity: ERROR
+
+  # factory/run_registry.py's six handlers (register/unregister/is_active/
+  # active_ids/is_healthy/default_registry) all swallow-and-return, which is
+  # exactly what R010 exists to catch — EXCEPT every one of them logs at
+  # WARNING with exc_info=True (full traceback) first, which is the letter of
+  # CLAUDE.md's own silent-catch exception ("If you must swallow, log loudly
+  # with context and document why"). This is not a Silent Fallback: the class
+  # docstring documents the safe-read contract (Redis-down => empty/False),
+  # and `is_healthy()` is the escape hatch every destructive caller (the
+  # orphan sweep) MUST check before trusting an empty/False result — that is
+  # the Sensor that keeps this from being invisible, not a re-raise. Scoped to
+  # this one file, mirroring the publisher.py precedent above, rather than a
+  # pattern-not folded into the general rule that could exempt an unlogged
+  # swallow anywhere else in the layer.
+  - id: FACTORY-ROOT-R010-RUN-REGISTRY
+    patterns:
+      - pattern-either:
+          - pattern: |
+              try:
+                  ...
+              except Exception as $EX:
+                  ...
+          - pattern: |
+              try:
+                  ...
+              except Exception:
+                  ...
+      - pattern-not:
+          patterns:
+            - pattern-either:
+                - pattern: |
+                    try:
+                        ...
+                    except Exception as $EX:
+                        ...
+                        logger.warning(..., exc_info=True)
+                        ...
+                - pattern: |
+                    try:
+                        ...
+                    except Exception:
+                        ...
+                        logger.warning(..., exc_info=True)
+                        ...
+    paths:
+      include:
+        - "factory/run_registry.py"
+    message: "FACTORY-ROOT-R010: Bare except Exception that returns normally in root layer."
+    languages: [python]
+    severity: ERROR
+
+  # factory/observability.py's six Langfuse/OTel swallow sites (client init,
+  # score_trace, extract_traceparent, restore_trace_context setup,
+  # finalize_trace's update_current_span, and the background flush thread)
+  # are best-effort telemetry, the same rationale factory/publisher.py's
+  # exemption above documents: a tracing/scoring outage must not fail a
+  # coding run. Unlike publisher.py's counted-in-process signal, these have
+  # no aggregate to surface at run completion, so the bar here is the
+  # run_registry.py precedent instead — every swallow logs loudly at WARNING
+  # with exc_info=True so the missing telemetry is visible in the run's own
+  # logs, not just silently absent. Scoped to this one file; an unlogged
+  # swallow anywhere else in the layer still fails the general rule above.
+  - id: FACTORY-ROOT-R010-OBSERVABILITY
+    patterns:
+      - pattern-either:
+          - pattern: |
+              try:
+                  ...
+              except Exception as $EX:
+                  ...
+          - pattern: |
+              try:
+                  ...
+              except Exception:
+                  ...
+      - pattern-not:
+          patterns:
+            - pattern-either:
+                - pattern: |
+                    try:
+                        ...
+                    except Exception as $EX:
+                        ...
+                        logger.warning(..., exc_info=True)
+                        ...
+                - pattern: |
+                    try:
+                        ...
+                    except Exception:
+                        ...
+                        logger.warning(..., exc_info=True)
+                        ...
+    paths:
+      include:
+        - "factory/observability.py"
+    message: "FACTORY-ROOT-R010: Bare except Exception that returns normally in root layer."
+    languages: [python]
+    severity: ERROR
+
+  # factory/worker_crash_budget.py is the worker's run-loop supervisor. Its
+  # catch is the in-process crash budget: a runtime failure is logged at
+  # WARNING with exc_info=True and the loop restarts with backoff; when the
+  # sliding window fills it logs ERROR and raises, and cancellation/interrupts
+  # are never caught. Same Sensor bar as run_registry.py and observability.py,
+  # so it gets its own path-scoped rule rather than a general pattern-not.
+  - id: FACTORY-ROOT-R010-WORKER
+    patterns:
+      - pattern-either:
+          - pattern: |
+              try:
+                  ...
+              except Exception as $EX:
+                  ...
+          - pattern: |
+              try:
+                  ...
+              except Exception:
+                  ...
+      # Carries forward the base rule's raise-terminated exemptions verbatim:
+      # this scoped rule replaces the base rule for this file (it is on the
+      # base rule's exclude list), so it must not silently drop coverage the
+      # base rule already gave every OTHER re-raising handler here.
+      - pattern-not: |
+          try:
+              ...
+          except Exception as $EX:
+              ...
+              raise
+      - pattern-not: |
+          try:
+              ...
+          except Exception:
+              ...
+              raise
+      - pattern-not: |
+          try:
+              ...
+          except Exception as $EX:
+              ...
+              raise $SOMETHING
+      - pattern-not: |
+          try:
+              ...
+          except Exception:
+              ...
+              raise $SOMETHING
+      - pattern-not: |
+          try:
+              ...
+          except Exception as $EX:
+              ...
+              raise $SOMETHING from $CAUSE
+      - pattern-not: |
+          try:
+              ...
+          except Exception:
+              ...
+              raise $SOMETHING from $CAUSE
+      - pattern-not:
+          patterns:
+            - pattern-either:
+                - pattern: |
+                    try:
+                        ...
+                    except Exception as $EX:
+                        ...
+                        logger.warning(..., exc_info=True)
+                        ...
+                - pattern: |
+                    try:
+                        ...
+                    except Exception:
+                        ...
+                        logger.warning(..., exc_info=True)
+                        ...
+    paths:
+      include:
+        - "factory/worker_crash_budget.py"
+    message: "FACTORY-ROOT-R010: Bare except Exception that returns normally in root layer."
+    languages: [python]
+    severity: ERROR
+
+  - id: FACTORY-ROOT-R013
+    patterns:
+      - pattern-either:
+          - pattern: subprocess.run(..., shell=True, ...)
+          - pattern: subprocess.Popen(..., shell=True, ...)
+          - pattern: subprocess.call(..., shell=True, ...)
+    paths:
+      include:
+        - "factory/"
+    message: "FACTORY-ROOT-R013: No shell=True in subprocess calls."
+    languages: [python]
+    severity: ERROR

@@ -1,0 +1,42 @@
+name: merge-chokepoint drift (SF-CI-R001)
+
+# Violation prevented: Paper Tiger. Every gate in .semgrep/ and scripts/gates/ is
+# advisory until merge REQUIRES a green check. If the required-status-checks rule
+# is removed, or the admin bypass widened back to 'always', the whole catalog
+# silently reverts to decoration — and nothing in the repository would reveal it,
+# because the workflow file and every rule file would still look correct. The
+# thing that can drift is not in the tree at all, so it has to be read live.
+#
+# SCHEDULED, NOT PER-PR, ON PURPOSE. This needs network and a token. Wiring it
+# into the PR path would fail unrelated PRs during a GitHub outage, and a gate
+# that fails for reasons the author cannot act on is the fastest possible way to
+# teach bypass culture — which is the exact failure this catalog is built to
+# avoid. It reports; it does not block.
+
+on:
+  schedule:
+    # Mondays 09:00 UTC — a drift introduced on Friday is caught before the week's work.
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ruleset-drift:
+    name: required status check still required?
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+      - name: Compare live ruleset against scripts/gates/ruleset.json
+        env:
+          # Needs a token with `repo` admin read. The default GITHUB_TOKEN cannot
+          # read rulesets, so this requires a PAT in repository secrets. If the
+          # secret is absent the step fails loudly rather than reporting a clean
+          # bill of health from a request that never ran — a checker that cannot
+          # see its subject must not print OK.
+          GH_TOKEN: ${{ secrets.RULESET_READ_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python scripts/gates/check_ruleset_drift.py

@@ -1,0 +1,33 @@
+{
+  "content_hash": "bf312cfd9d91186cc5082352724c3aefb0085feae84a88a8f59657f7e3d9ca7f",
+  "description": "Builds a Docker image and pushes it to a registry, then records artifact_ref. Use when a deploy needs a pushed image to reference. Do not use to deploy or restart anything (the deploy actions do that).",
+  "function_ref": "factory.catalog_nodes.build_docker_image.NODE_IMPL.run",
+  "gate_policy": null,
+  "history": {
+    "2": "bf312cfd9d91186cc5082352724c3aefb0085feae84a88a8f59657f7e3d9ca7f"
+  },
+  "name": "build_docker_image",
+  "node_type": "action",
+  "operation_summary": "",
+  "reads": [],
+  "required_secrets": [
+    {
+      "name": "REGISTRY_USER",
+      "required": false,
+      "scope_kind": "env"
+    },
+    {
+      "name": "REGISTRY_PASSWORD",
+      "required": false,
+      "scope_kind": "env"
+    }
+  ],
+  "tags": [
+    "deploy"
+  ],
+  "title": "Build Docker image",
+  "version": 2,
+  "writes": [
+    "artifact_ref"
+  ]
+}

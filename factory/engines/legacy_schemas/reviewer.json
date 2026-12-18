@@ -1,0 +1,66 @@
+{
+  "type": "object",
+  "required": [
+    "verdict",
+    "summary",
+    "comments",
+    "blocking_questions"
+  ],
+  "properties": {
+    "verdict": {
+      "description": "approve: no blocking issues. request_changes: blocking issues found. needs_info: cannot review without more context.",
+      "anyOf": [
+        {
+          "const": "approve",
+          "type": "string"
+        },
+        {
+          "const": "request_changes",
+          "type": "string"
+        },
+        {
+          "const": "needs_info",
+          "type": "string"
+        }
+      ]
+    },
+    "summary": {
+      "maxLength": 2000,
+      "description": "2–4 sentence narrative explaining what you reviewed and why you reached your verdict.",
+      "type": "string"
+    },
+    "comments": {
+      "description": "Inline review comments. Empty array if verdict is approve.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "line",
+          "message"
+        ],
+        "properties": {
+          "file": {
+            "description": "File path relative to the repository root.",
+            "type": "string"
+          },
+          "line": {
+            "description": "Line number in the file (must be in the diff).",
+            "type": "integer"
+          },
+          "message": {
+            "description": "Concise description of the issue. One sentence.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "blocking_questions": {
+      "description": "Questions for the author. Non-empty only when verdict is needs_info.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

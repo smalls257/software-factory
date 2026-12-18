@@ -1,0 +1,27 @@
+name: Factory PR Feedback
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+  pull_request_review:
+    types: [submitted]
+
+jobs:
+  notify:
+    runs-on: [self-hosted]
+    steps:
+      - name: Forward event to Software Factory
+        env:
+          PAYLOAD: ${{ toJson(github.event) }}
+          FACTORY_URL: ${{ vars.FACTORY_URL }}
+          WEBHOOK_SECRET: ${{ secrets.FACTORY_WEBHOOK_SECRET }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+        # The orchestrator verifies an HMAC of the body; a static token would be replayable and
+        # not bound to the payload.
+        run: |
+          SIG="sha256=$(printf '%s' "$PAYLOAD" | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" | awk '{print $2}')"
+          printf '%s' "$PAYLOAD" | curl --fail-with-body --show-error -X POST "$FACTORY_URL/webhooks/github" \
+            -H "Content-Type: application/json" \
+            -H "X-GitHub-Event: $GITHUB_EVENT_NAME" \
+            -H "X-Hub-Signature-256: $SIG" \
+            --data-binary @-

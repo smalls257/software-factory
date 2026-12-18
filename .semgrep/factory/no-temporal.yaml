@@ -1,0 +1,23 @@
+# Shield + Buffer — forbid temporalio imports across the factory worker.
+#
+# Violation prevented: Distributed Monolith. The factory worker polls the
+# orchestrator over outbound HTTPS (cycle_runner / worker_loop) rather than
+# running inside Temporal workflows/activities.
+rules:
+  - id: FACTORY-NO-TEMPORAL-R001
+    pattern-either:
+      - pattern: import temporalio
+      - pattern: import temporalio.$MOD
+      - pattern: from temporalio import $SYM
+      - pattern: from temporalio.$MOD import $SYM
+    paths:
+      include:
+        - "factory/"
+      exclude:
+        - "factory/tests/"
+        - "factory/characterization/"
+    message: >-
+      FACTORY-NO-TEMPORAL-R001: temporalio is banned from factory sources.
+      Use the outbound HTTPS cycle worker (cycle_runner / worker_loop) instead.
+    languages: [python]
+    severity: ERROR

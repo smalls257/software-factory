@@ -1,0 +1,24 @@
+{
+  "content_hash": "dc9203a8ec20eb91983915b0e1c4454e4f4bf00458bb511c6a9d63f11317d2d1",
+  "description": "Writes a docker-compose.yml on this machine and runs `docker compose up -d` against its Docker. Use when the deploy target is the local Docker daemon. Do not use for a remote host (deploy_over_ssh) or to undo a deploy.",
+  "function_ref": "factory.catalog_nodes.deploy_to_local_docker.NODE_IMPL.run",
+  "gate_policy": null,
+  "history": {
+    "1": "dc9203a8ec20eb91983915b0e1c4454e4f4bf00458bb511c6a9d63f11317d2d1"
+  },
+  "name": "deploy_to_local_docker",
+  "node_type": "action",
+  "operation_summary": "",
+  "reads": [],
+  "required_secrets": [],
+  "tags": [
+    "deploy"
+  ],
+  "title": "Deploy to local Docker",
+  "version": 1,
+  "writes": [
+    "artifact_ref",
+    "previous_artifact_ref",
+    "deployed_url"
+  ]
+}

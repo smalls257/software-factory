@@ -1,0 +1,77 @@
+# {{ service_name }}.Persistence — AGENTS.md
+
+Persistence implements the repository interfaces from Application using EF Core.
+Nothing outside this project should know EF Core exists.
+
+## What belongs here
+- `AppDbContext` (EF Core)
+- Repository implementations (`OrderRepository : IOrderRepository`)
+- EF Core entity configurations (`IEntityTypeConfiguration<T>`)
+- Migrations (`dotnet ef migrations add`)
+- `PersistenceServiceCollectionExtensions` — registers DbContext + repositories
+
+## Structure
+```
+src/{{ service_name }}.Persistence/
+  AppDbContext.cs
+  Configurations/    ← IEntityTypeConfiguration<T> per entity
+  Repositories/      ← concrete IRepository implementations
+  Migrations/        ← EF Core auto-generated
+  PersistenceExtensions.cs  ← AddPersistence(IServiceCollection, IConfiguration)
+```
+
+## DbContext conventions
+```csharp
+public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    public DbSet<Order> Orders => Set<Order>();
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+    }
+}
+```
+
+## Repository conventions
+```csharp
+public class OrderRepository(AppDbContext db) : IOrderRepository
+{
+    public async Task<Order?> GetByIdAsync(Guid id, CancellationToken ct)
+        => await db.Orders.FindAsync([id], ct);
+
+    public async Task AddAsync(Order order, CancellationToken ct)
+        => await db.Orders.AddAsync(order, ct);
+
+    public Task SaveChangesAsync(CancellationToken ct)
+        => db.SaveChangesAsync(ct);
+}
+```
+
+## Registration (PersistenceExtensions.cs)
+```csharp
+public static IServiceCollection AddPersistence(
+    this IServiceCollection services, IConfiguration config)
+{
+    services.AddDbContext<AppDbContext>(opt =>
+        opt.UseNpgsql(config.GetConnectionString("Default")));
+    services.AddScoped<IOrderRepository, OrderRepository>();
+    return services;
+}
+```
+
+Call `builder.Services.AddPersistence(builder.Configuration)` in `Api/Program.cs`.
+
+## Migrations
+Run from the repo root:
+```
+dotnet ef migrations add {Name} \
+  --project src/{{ service_name }}.Persistence \
+  --startup-project src/{{ service_name }}.Api
+```
+Do NOT run `database update` — migrations apply on startup via `db.Database.Migrate()`.
+
+## Rules
+- Repositories inject only `AppDbContext` — never other repositories or services
+- Entity configurations use `IEntityTypeConfiguration<T>`, never data annotations
+- `SaveChangesAsync` is called by the repository, not the service

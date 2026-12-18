@@ -1,0 +1,46 @@
+# C# analyzer severities for the orchestrator solution.
+#
+# SF-CONF-R001 / C# complexity tier. Read the header of Directory.Build.props
+# for why the analyzer rides the existing pre-build enforcement channel.
+#
+# ── THE IMPORTANT LINE IS THE ONE THAT TURNS EVERYTHING OFF ──────────────────
+# Violation prevented: Paper Tiger. Enabling SonarAnalyzer wholesale produced a
+# MEASURED 325 warnings on this solution — a wall of output nobody reads, sharing
+# a channel with the Semgrep pre-build gate whose findings people DO need to
+# read. A gate is only as trustworthy as the least-signal thing on its channel,
+# so the default is `none` and rules are enabled one at a time, by ID, with a
+# measured count behind each.
+#
+# MEASURED after this file: see scripts/ratchet/legacy_baseline.json
+# (`csharp_complexity_warnings`) for the two enabled rules' counts and the dated
+# condition for promoting each into <WarningsAsErrors>.
+
+root = false
+
+[*.cs]
+
+# Everything off by default — analyzer diagnostics only. Compiler diagnostics
+# (CS####) are untouched, so genuine compile warnings still surface.
+dotnet_analyzer_diagnostic.severity = none
+
+# ── The two that are on, and why ─────────────────────────────────────────────
+# S3776 — cognitive complexity. The metric that tracks how hard a method is for a
+#         HUMAN to hold in their head, which is the failure God Method names.
+#         Threshold 15 is the analyzer default; no SonarLint.xml is shipped
+#         precisely because the intended thresholds ARE the defaults, and a
+#         config file that restates a default is a thing that can silently drift
+#         out of agreement with it.
+dotnet_diagnostic.S3776.severity = warning
+
+# S1541 — cyclomatic complexity, threshold 10 (default). Kept alongside S3776
+#         rather than instead of it: cyclomatic counts branches, cognitive counts
+#         nesting and flow-breaking. A flat switch scores high on one and low on
+#         the other, and only the second is actually hard to read.
+dotnet_diagnostic.S1541.severity = warning
+
+# Tests are allowed to be long and repetitive — a test that reads as a linear
+# script is usually the RIGHT shape, and enforcing complexity there would push
+# people toward clever shared helpers that hide what is being asserted.
+[tests/**/*.cs]
+dotnet_diagnostic.S3776.severity = none
+dotnet_diagnostic.S1541.severity = none

@@ -1,0 +1,44 @@
+{
+  "name": "studio-golden",
+  "description": "d",
+  "graph": {
+    "entry_node": "agent:coder@1",
+    "nodes": [
+      {
+        "ref": "agent:coder@1",
+        "params": {
+          "stack": "go"
+        }
+      },
+      "agent:reviewer@1"
+    ],
+    "edges": [
+      {
+        "source": "agent:coder@1",
+        "target": "agent:reviewer@1",
+        "condition": {
+          "op": "is_null",
+          "field": "error"
+        }
+      },
+      {
+        "source": "agent:coder@1",
+        "target": "END",
+        "condition": {
+          "op": "is_not_null",
+          "field": "error"
+        }
+      },
+      {
+        "source": "agent:reviewer@1",
+        "target": "END",
+        "condition": {
+          "always": true
+        }
+      }
+    ]
+  },
+  "outputs": [
+    "error"
+  ]
+}

@@ -1,0 +1,52 @@
+# Local e2e test stack — every credential and network setting below is
+# deliberately insecure. The stack is never deployed; it exists only so
+# e2e tests have a real SSH target, Docker daemon, and image registry on
+# the developer's machine.
+
+version: "3.8"
+
+services:
+  sshd:
+    image: linuxserver/openssh-server:latest
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - PASSWORD_ACCESS=true  # test-only: key-based auth is unnecessary overhead here
+      - USER_PASSWORD=factory
+      - USER_NAME=factory
+      - SUDO_ACCESS=true
+    ports:
+      - "2222:2222"
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "2222"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  registry:
+    image: registry:2
+    ports:
+      - "5000:5000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:5000/v2/"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  dind:
+    image: docker:24-dind
+    privileged: true
+    environment:
+      - DOCKER_TLS_CERTDIR=  # TLS disabled: acceptable on loopback for test isolation; no external exposure
+    ports:
+      - "2375:2375"
+    volumes:
+      - ../fixtures:/fixtures:ro
+    command: ["dockerd", "--host=tcp://0.0.0.0:2375", "--insecure-registry=registry:5000"]
+    # --insecure-registry: matches the plain-HTTP registry:5000 above so push/pull
+    # work without a cert. Test-only; never used outside this stack.
+    healthcheck:
+      test: ["CMD", "docker", "info"]
+      interval: 3s
+      timeout: 3s
+      retries: 30

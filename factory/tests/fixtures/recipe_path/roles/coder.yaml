@@ -1,0 +1,14 @@
+recipe: coder.yaml
+max_retries: 1
+unix_user: agent-coder
+pi_extension: factory/extensions/src/coder.ts
+submit_tool: submit_coder_report
+readonly:
+  - tests/
+pi_tools:
+  - read
+  - grep
+  - find
+  - ls
+  - bash
+output_file: .pi-output/coder.json

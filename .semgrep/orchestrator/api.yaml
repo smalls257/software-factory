@@ -1,0 +1,41 @@
+rules:
+  - id: ORCH-API-R002
+    patterns:
+      - pattern-either:
+          - pattern: using Dapper;
+          - pattern: using Npgsql;
+          - pattern: using Temporalio;
+          - pattern: using Temporalio.$X;
+          - pattern: using StackExchange.Redis;
+          - pattern: using StackExchange.Redis.$X;
+          - pattern: using YamlDotNet;
+          - pattern: using YamlDotNet.$X;
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Api/"
+      exclude:
+        - "**/Program.cs"
+    message: "ORCH-API-R002: Api must not import Dapper, Npgsql, Temporalio, Redis, or YamlDotNet."
+    languages: [csharp]
+    severity: ERROR
+
+  - id: ORCH-API-R009
+    patterns:
+      - pattern: |
+          catch (Exception $EX) { ... return $RESULT; }
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Api/Controllers/"
+    message: "ORCH-API-R009: No catch(Exception) returning error in controllers. Use global exception handler."
+    languages: [csharp]
+    severity: ERROR
+
+  - id: ORCH-API-R011
+    patterns:
+      - pattern: Environment.SetEnvironmentVariable(...);
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Api/Program.cs"
+    message: "ORCH-API-R011: No inline .env parsing. Use a configuration provider."
+    languages: [csharp]
+    severity: ERROR

@@ -1,0 +1,34 @@
+# PH7 surface boundary is DIRECTED, not symmetric. conversation -> control-plane-core is
+# REQUIRED and intentional (Application/Chat/SendHelperMessage -> Core interfaces);
+# do NOT add a symmetric rule banning it. Only the reverse edge (control-plane-core ->
+# conversation/IDE) is forbidden — that is what keeps the extracted scheduler host chat/IDE-free.
+rules:
+  - id: ORCH-CARVE-R001
+    patterns:
+      - pattern: using FactoryOrchestrator.Application.Chat;
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Application/Runs/"
+        - "**/orchestrator/src/FactoryOrchestrator.Application/Tasks/"
+        - "**/orchestrator/src/FactoryOrchestrator.Application/Projects/"
+        - "**/orchestrator/src/FactoryOrchestrator.Application/Webhooks/"
+    message: >
+      ORCH-CARVE-R001: control-plane-core must not import the conversation
+      surface. This edge would drag chat code into the scheduler deployable.
+      Route shared needs through Core interfaces.
+    languages: [csharp]
+    severity: ERROR
+
+  - id: ORCH-CARVE-R002
+    patterns:
+      - pattern: using FactoryOrchestrator.Infrastructure.ProcessBuilders;
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Application/Chat/"
+    message: >
+      ORCH-CARVE-R002: the conversation surface must not reach into IDE-backend
+      infrastructure (TerminalSessionFactory). The IDE surface has no Application layer,
+      so the product boundary is guarded at its Infrastructure namespace
+      (Infrastructure.ProcessBuilders) rather than an Application one. Products stay independent.
+    languages: [csharp]
+    severity: ERROR

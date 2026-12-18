@@ -1,0 +1,49 @@
+<Project>
+
+  <!--
+    SF-CONF-R001 / C# complexity tier.
+
+    Violation prevented: God Class / God Method, on the C# side. This rides the
+    SAME inheritance channel that already injects the Semgrep pre-build gate
+    (Directory.Build.targets), so the enforcement point is one place rather than
+    two — a second, differently-wired C# gate would be the parallel-path failure
+    the composition plan exists to kill, in miniature.
+
+    SonarAnalyzer.CSharp is used STANDALONE (no SonarQube server, no account).
+    PrivateAssets="all" keeps it out of anything this repo publishes.
+
+    ── WHY ALMOST EVERYTHING IS TURNED OFF ──────────────────────────────────
+    Severities live in .editorconfig. Two rules are enabled and the entire rest
+    of the analyzer is set to `none`. That last part is not laziness — it is what
+    stops this from becoming the noisy gate that trains people to ignore build
+    warnings, at which point the pre-build Semgrep gate's output gets ignored
+    along with it. A gate is only as trustworthy as the least-signal thing
+    sharing its channel.
+
+    LANDING MODE: warnings, never errors. The count was UNMEASURED before this
+    change; it is measured in the landing PR and recorded in
+    scripts/ratchet/legacy_baseline.json. A rule ID is promoted into
+    <WarningsAsErrors> only once its count reaches 0, with the flip condition
+    carried as a dated entry so SF-EXPIRY-R001 owns the deadline.
+
+    NOT SET: <TreatWarningsAsErrors>. The build already carries 7 pre-existing
+    warnings (NU1608, CS9113, CS8625, xUnit2013). Flipping all warnings to errors
+    here would red-line the build on day one — the PH8 lesson — and would do it
+    for reasons unrelated to complexity.
+  -->
+
+  <PropertyGroup>
+    <!-- Analyzers on source only. Generated code carries no design intent, so
+         complexity findings there are noise by construction. -->
+    <AnalysisLevel>latest</AnalysisLevel>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(SkipSonarAnalyzer)' != 'true'">
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.20.0.135146">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+</Project>

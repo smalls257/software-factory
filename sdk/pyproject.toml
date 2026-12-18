@@ -1,0 +1,42 @@
+[project]
+name = "factory-sdk"
+version = "0.1.0"
+description = "SDK for authoring, publishing, and running factory Loops"
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.27.0",
+    "click>=8.0",
+    "rich>=13.0",
+    "pydantic>=2.0.0",
+    "python-dotenv>=1.0.0",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "mypy>=1.8.0",
+    "semgrep==1.171.0",  # must equal .semgrep/VERSION (scripts/tests/test_semgrep_version_pin.py)
+    "bandit>=1.7",
+]
+
+[project.scripts]
+factory = "factory_sdk.cli:main"
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = ["factory_sdk.runner.*"]
+strict = true

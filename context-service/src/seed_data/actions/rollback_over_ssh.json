@@ -1,0 +1,28 @@
+{
+  "content_hash": "21612760aac1c933eaab4663cf50e4f1a4275233e189a35c86631d7c9d780218",
+  "description": "Connects to a host over SSH and re-runs `docker compose up -d` with the previous artifact ref. Use when a deploy_over_ssh went wrong and the old version must come back. Do not use for a local Docker rollback (rollback_local_docker) or a first deploy.",
+  "function_ref": "factory.catalog_nodes.rollback_over_ssh.NODE_IMPL.run",
+  "gate_policy": null,
+  "history": {
+    "1": "21612760aac1c933eaab4663cf50e4f1a4275233e189a35c86631d7c9d780218"
+  },
+  "name": "rollback_over_ssh",
+  "node_type": "action",
+  "operation_summary": "",
+  "reads": [],
+  "required_secrets": [
+    {
+      "name": "SSH_DEPLOY_KEY",
+      "required": true,
+      "scope_kind": "env"
+    }
+  ],
+  "tags": [
+    "deploy"
+  ],
+  "title": "Roll back over SSH",
+  "version": 1,
+  "writes": [
+    "artifact_ref"
+  ]
+}

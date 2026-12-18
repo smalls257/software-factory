@@ -1,0 +1,9 @@
+rules:
+  - id: FACTORY-SANDBOX-R003-no-raw-socket
+    pattern: socket.socket(...)
+    paths:
+      include:
+        - "factory/sandbox/**"
+    message: "FACTORY-SANDBOX-R003: Sandbox-side egress goes through the sidecar via HTTP_PROXY, not raw sockets."
+    languages: [python]
+    severity: ERROR

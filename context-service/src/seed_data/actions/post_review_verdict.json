@@ -1,0 +1,31 @@
+{
+  "content_hash": "76c6c5ade144ebd1ff56d4c6c4bf08aed4f976e44b701ecfee6fc31647fc652c",
+  "description": "Submits the reviewer agent's verdict as a GitHub review (approve or request changes, with line comments) and records whether it passed. Use when a reviewer agent has just finished on an open pull request. Do not use to run the review itself; the reviewer agent does that.",
+  "function_ref": "factory.nodes.post_review_verdict.post_review_verdict_node",
+  "gate_policy": null,
+  "history": {
+    "1": "76c6c5ade144ebd1ff56d4c6c4bf08aed4f976e44b701ecfee6fc31647fc652c"
+  },
+  "name": "post_review_verdict",
+  "node_type": "action",
+  "operation_summary": "",
+  "reads": [
+    "agent_report",
+    "repo",
+    "pr_number",
+    "workspace"
+  ],
+  "required_secrets": [],
+  "tags": [
+    "pipeline",
+    "review"
+  ],
+  "title": "Post review verdict",
+  "version": 1,
+  "writes": [
+    "review_passed",
+    "review_summary",
+    "review_findings",
+    "error"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "content_hash": "c738515027563b4bf39479c70e512aba62dd06a688d7ca22e66504314569630f",
+  "description": "Marks the draft pull request ready and merges it through the GitHub API with the configured merge strategy. Use when the pull request scored low risk and needs no human review. Leaves the pull request open, as an outcome rather than an error, when the repository requires an approving review that has not been given. Do not use when a person must approve first (wait_for_approval does that).",
+  "function_ref": "factory.nodes.merge_pull_request.merge_pull_request_v3_node",
+  "gate_policy": null,
+  "history": {
+    "1": "3ad2deadefc2133ab58c9bd4b13ad9f3cabfcc15554c9034692e0c7e20674161",
+    "2": "e95916b514709b7740a430a4e5c73a2e4c5f18acf6e19cc6e31e072d33599a88",
+    "3": "c738515027563b4bf39479c70e512aba62dd06a688d7ca22e66504314569630f"
+  },
+  "name": "merge_pull_request",
+  "node_type": "action",
+  "operation_summary": "Attempts to merge the PR via GitHub API using the configured merge strategy. Writes pr_merged and pr_merge_method, or pr_outcome when a required human review is still missing.",
+  "reads": [],
+  "required_secrets": [],
+  "tags": [
+    "pipeline",
+    "standard"
+  ],
+  "title": "Merge pull request",
+  "version": 3,
+  "writes": [
+    "pr_merged",
+    "pr_merge_method",
+    "pr_outcome",
+    "error"
+  ]
+}

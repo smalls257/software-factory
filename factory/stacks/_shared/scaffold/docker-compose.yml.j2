@@ -1,0 +1,6 @@
+services:
+  {{ service_name }}:
+    build: .
+    ports:
+      - "{{ port }}:{{ port }}"
+    restart: unless-stopped

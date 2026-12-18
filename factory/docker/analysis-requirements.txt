@@ -1,0 +1,4 @@
+# Code-analysis tools the sandbox images run against agent output; pinned exactly for the same reason as
+# mcp-runtime-requirements.txt (security sweep F-19).
+lizard==1.26.2
+multimetric==2.4.5

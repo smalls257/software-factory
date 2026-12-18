@@ -1,0 +1,83 @@
+# {{ service_name }}.E2ETests — AGENTS.md
+
+E2E tests verify the full HTTP stack against a real running API.
+They hit actual endpoints, talk to a real database, and assert on HTTP responses.
+No mocking — if the system isn't wired correctly, the test will tell you.
+
+## Structure
+```
+tests/{{ service_name }}.E2ETests/
+  Fixtures/     ← WebApplicationFactory setup, test database lifecycle
+  Tests/        ← one class per resource (OrdersEndpointTests, etc.)
+```
+
+## WebApplicationFactory conventions
+```csharp
+public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+{
+    private readonly string _dbName = $"e2e_{Guid.NewGuid():N}";
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.ConfigureServices(services =>
+        {
+            // Replace real DbContext with in-memory or test-isolated Postgres
+            var descriptor = services.Single(d => d.ServiceType == typeof(DbContextOptions<AppDbContext>));
+            services.Remove(descriptor);
+            services.AddDbContext<AppDbContext>(opt =>
+                opt.UseNpgsql($"Host=localhost;Database={_dbName};Username=postgres;Password=postgres"));
+        });
+    }
+
+    public async Task InitializeAsync()
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Database.MigrateAsync();
+    }
+
+    public async Task DisposeAsync()
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Database.EnsureDeletedAsync();
+    }
+}
+```
+
+## Test class conventions
+```csharp
+public class OrdersEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
+{
+    private readonly HttpClient _client = factory.CreateClient();
+
+    [Fact]
+    public async Task CreateOrder_ValidRequest_Returns201WithLocation()
+    {
+        var request = new { CustomerEmail = "a@b.com", ProductId = Guid.NewGuid() };
+        var response = await _client.PostAsJsonAsync("/api/orders", request);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.NotNull(response.Headers.Location);
+
+        var created = await response.Content.ReadFromJsonAsync<OrderDto>();
+        Assert.NotNull(created);
+        Assert.Equal("a@b.com", created!.CustomerEmail);
+    }
+
+    [Fact]
+    public async Task GetOrder_NotFound_Returns404()
+    {
+        var response = await _client.GetAsync($"/api/orders/{Guid.NewGuid()}");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+}
+```
+
+## Rules
+- Each test class uses `IClassFixture<ApiFactory>` — one factory per class
+- Never share state between tests — each test creates its own data
+- Only call public HTTP endpoints — no direct repository or DbContext access
+- Assert on HTTP status codes first, then response body
+- Do not modify files under `src/` — if the API is broken, report a blocker
+- Run `dotnet test tests/{{ service_name }}.E2ETests` when done; fix compilation errors in tests only

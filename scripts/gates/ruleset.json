@@ -1,0 +1,101 @@
+{
+  "_comment": [
+    "SF-CI-R001 — the DESIRED state of GitHub repository ruleset 14852325.",
+    "",
+    "Violation prevented: Paper Tiger. A CI gate anyone can merge past meets the",
+    "spec ('we have CI') and fails the need. That name dictates the fix is",
+    "PLACEMENT — a required check at the merge point — not more rules; and it",
+    "rules out the tempting alternative of hardening the pre-commit hook, which",
+    "SKIP_SEMGREP and --no-verify defeat by design.",
+    "",
+    "BRANCH AUTHORITY IS THE WHOLE GAME. Until a required_status_checks rule",
+    "exists, every job in .github/workflows/ci.yml is decorative and this entire",
+    "guardrail catalog is a wish list.",
+    "",
+    "APPLIED AND VERIFIED LIVE 2026-08-17. Both changes below are now in effect on",
+    "ruleset 14852325: required_status_checks names 'CI gate (all services)' and",
+    "bypass_mode is 'pull_request'. The aggregate job exists (.github/workflows/ci.yml,",
+    "job 'ci-gate') and is built correctly — `if: always()` plus an explicit result",
+    "check, so it cannot be skipped into a false green when a dependency fails.",
+    "",
+    "This block is kept rather than deleted because the reasoning below is why the",
+    "rule exists. What follows is the ORIGINAL measurement, retained as history —",
+    "read it as 'what was true before', not as current state. It was already stale",
+    "when the slice-4 handoff quoted it, which cost a real session's worth of",
+    "planning around a gap that had already been closed.",
+    "",
+    "ORIGINAL MEASURED STATE (gh api .../rulesets/14852325):",
+    "  enforcement ......... active",
+    "  conditions .......... ref_name.include = [~DEFAULT_BRANCH]",
+    "  rules ............... deletion, non_fast_forward, pull_request",
+    "                        (0 required approvals, squash-only)",
+    "  required_status_checks ... ABSENT   <- the gap",
+    "  bypass_actors ....... [{actor_id: 5 (admin), bypass_mode: 'always'}]",
+    "",
+    "Classic branch protection 404s on this repo (private, needs Pro). Rulesets",
+    "are free on private repos and one is ALREADY ACTIVE — so closing the gap is",
+    "one API call, not a purchase.",
+    "",
+    "TWO CHANGES vs live, and the second matters more than the first:",
+    "  1. ADD the required_status_checks rule below, naming the verified job",
+    "     'CI gate (all services)' (.github/workflows/ci.yml).",
+    "  2. NARROW bypass_mode from 'always' to 'pull_request'. On a",
+    "     single-operator repo the operator IS the admin, so 'required check'",
+    "     currently means 'required for everyone except the only person who",
+    "     commits'. That is the purest theatre available here. 'pull_request'",
+    "     still allows emergency direct pushes but not merging a red PR.",
+    "",
+    "NOT APPLIED BY THIS CHANGE — it alters repository configuration, which is",
+    "the owner's call.",
+    "",
+    "TO APPLY:",
+    "  gh api -X PUT repos/<owner>/<repo>/rulesets/14852325 \\",
+    "    --input scripts/gates/ruleset.json",
+    "",
+    "TO DETECT DRIFT (read-only, scheduled — never per-PR, so no test depends",
+    "on the network):",
+    "  python scripts/gates/check_ruleset_drift.py"
+  ],
+  "name": "protec",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": {
+      "include": ["~DEFAULT_BRANCH"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    { "type": "deletion" },
+    { "type": "non_fast_forward" },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 0,
+        "dismiss_stale_reviews_on_push": false,
+        "required_reviewers": [],
+        "require_code_owner_review": false,
+        "require_last_push_approval": false,
+        "required_review_thread_resolution": false,
+        "allowed_merge_methods": ["squash"]
+      }
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": true,
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          { "context": "CI gate (all services)" }
+        ]
+      }
+    }
+  ],
+  "bypass_actors": [
+    {
+      "actor_id": 5,
+      "actor_type": "RepositoryRole",
+      "bypass_mode": "pull_request"
+    }
+  ]
+}

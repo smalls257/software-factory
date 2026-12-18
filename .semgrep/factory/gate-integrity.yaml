@@ -1,0 +1,160 @@
+# SF-GATE-R001 — Gate verdicts: no fail-open, one policy chokepoint.
+#
+# Violation prevented: Silent Fallback. A gate returning a success value from an
+# except branch converts an outage into an approval; a branch-local catch of
+# GateMachineryError decides pass/fail where the declared policy cannot see it —
+# the exact placement mistake PH2 made with the sandbox trust gate, fixed by
+# hoisting to the dispatch chokepoint. The name dictates the API shape (gates
+# raise, or return an explicit Deny/Unavailable) and rules out log-then-allow,
+# which is the same fallback with a sensor bolted on.
+#
+# That last clause is why R002/R003 enumerate handler shapes with a LEADING and
+# TRAILING `...`: the verdict return must be caught wherever it sits in the
+# handler, including nested under an `if`, and whether or not the exception is
+# bound with `as`. Measured forms that a narrower pattern misses:
+#   except E:            -> `except $E:`        (bare)
+#   except E as exc:     -> `except $E as $V:`  (bound — a DIFFERENT AST node)
+# A `pattern-inside: try/except` formulation was tried and rejected: it also
+# matches returns in the TRY body, where `return True` is perfectly correct.
+#
+# MAINTENANCE: R002/R003's include lists are explicit file paths, not a
+# `**/gates/**` glob — this repo is flat and no such directory exists. A NEW gate
+# file must be added to the include list in the same PR or the rule quietly stops
+# covering new code. scripts/tests/test_guardrail_rules_fire.py asserts every
+# listed path exists, because a rule scoped to missing files is green-because-
+# vacuous — the failure direction that goes unnoticed longest.
+#
+# NOTE: a parse error in ONE pattern-either branch makes semgrep report ZERO
+# findings for the whole rule and still exit 0. After any edit, run
+# `python -m pytest scripts/tests/test_guardrail_rules_fire.py`, which plants
+# violations and asserts each rule fires.
+rules:
+  - id: FACTORY-GATE-R001
+    # The policy chokepoint: GateMachineryError is judged in exactly ONE place.
+    # A regex, not `pattern: except GateMachineryError` — the bare form is not
+    # standalone-parseable, and an exact form would miss both the tuple form
+    # `except (GateMachineryError, X)` and the dotted `except mod.GateMachineryError`.
+    # MEASURED at landing: exactly 1 catch site in the tree, and it is the
+    # allowed chokepoint → ERROR, blocking now.
+    pattern-regex: 'except[^:\n]*\bGateMachineryError\b'
+    paths:
+      include:
+        - "factory/"
+      exclude:
+        - "factory/gate_policy.py"
+        - "factory/tests/"
+        - "factory/characterization/"
+    message: >-
+      SF-GATE-R001: GateMachineryError is caught outside the single policy
+      chokepoint (factory/gate_policy.py). A branch-local catch decides pass/fail
+      where the declared gate policy cannot see it, which is how a machinery
+      outage silently becomes a verdict. Let it propagate to the chokepoint and
+      express the decision there through the gate policy, so the verdict lives in
+      one auditable place rather than N.
+    languages: [python]
+    severity: ERROR
+
+  - id: FACTORY-GATE-R002
+    # Fail-open, AFFIRMATIVE form: a gate/dispatch/merge exception handler that
+    # returns an allow verdict. MEASURED clean at landing → ERROR, blocking now.
+    pattern-either:
+      - pattern: |
+          try:
+              ...
+          except $E:
+              ...
+              return True
+              ...
+      - pattern: |
+          try:
+              ...
+          except $E as $V:
+              ...
+              return True
+              ...
+      - pattern: |
+          try:
+              ...
+          except $E:
+              ...
+              return "approved"
+              ...
+      - pattern: |
+          try:
+              ...
+          except $E as $V:
+              ...
+              return "approved"
+              ...
+    paths:
+      include:
+        - "factory/gate_policy.py"
+        - "factory/merge_policy.py"
+        - "factory/nodes/wait_for_approval.py"
+        - "factory/nodes/merge_pull_request.py"
+        - "factory/nodes/check_python.py"
+        - "factory/nodes/check_typescript.py"
+        - "factory/nodes/check_dotnet.py"
+        - "factory/nodes/check_go.py"
+        - "factory/nodes/check_code_quality.py"
+        - "factory/catalog_nodes/run_agents.py"
+        - "factory/agent_workspace/dispatcher.py"
+        - "factory/sandbox/egress_proxy.py"
+    message: >-
+      SF-GATE-R001: a gate/dispatch/merge exception handler returns an allow
+      verdict (fail-open). When the machinery is unreachable this converts an
+      outage into an approval, and nothing upstream can tell the difference.
+      Raise, or return an explicit Deny/Unavailable the caller must branch on.
+      Logging before the return does not fix it — that is the same fallback with
+      a sensor bolted on.
+    languages: [python]
+    severity: ERROR
+
+  - id: FACTORY-GATE-R003
+    # Fail-open, AMBIGUOUS form: a handler returning None. Weaker than an
+    # affirmative allow — None may be read as "unavailable" — but the caller
+    # cannot distinguish "found nothing" from "the lookup failed", which is the
+    # ambiguity the house Result-type rule exists to kill.
+    #
+    # LANDING MODE: WARNING, not ERROR. MEASURED 1 pre-existing occurrence at
+    # landing (factory/nodes/wait_for_approval.py::_get_redis_client). Landing this as
+    # ERROR would red-line the tree on day one and teach bypass — the PH8 lesson.
+    # Backlog and flip-to-ERROR date: scripts/ratchet/legacy_baseline.json entry
+    # `gate_return_none_handlers`, enforced by scripts/gates/check_expiries.py.
+    pattern-either:
+      - pattern: |
+          try:
+              ...
+          except $E:
+              ...
+              return None
+              ...
+      - pattern: |
+          try:
+              ...
+          except $E as $V:
+              ...
+              return None
+              ...
+    paths:
+      include:
+        - "factory/gate_policy.py"
+        - "factory/merge_policy.py"
+        - "factory/nodes/wait_for_approval.py"
+        - "factory/nodes/merge_pull_request.py"
+        - "factory/nodes/check_python.py"
+        - "factory/nodes/check_typescript.py"
+        - "factory/nodes/check_dotnet.py"
+        - "factory/nodes/check_go.py"
+        - "factory/nodes/check_code_quality.py"
+        - "factory/catalog_nodes/run_agents.py"
+        - "factory/agent_workspace/dispatcher.py"
+        - "factory/sandbox/egress_proxy.py"
+    message: >-
+      SF-GATE-R001 (FACTORY-GATE-R003, WARNING): a gate/dispatch/merge exception
+      handler returns None. The caller cannot tell "found nothing" from "the
+      lookup failed", so a machinery outage reads as an ordinary empty result.
+      Return an explicit Unavailable/Deny result the caller must branch on, or
+      let the exception propagate to the policy chokepoint.
+    languages: [python]
+    severity: WARNING

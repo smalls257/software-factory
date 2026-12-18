@@ -1,0 +1,19 @@
+# Egress allowlist sidecar. Image name matches egress_proxy.py::_PROXY_IMAGE
+# (factory-egress-proxy:dev). Config + allowlist are bind-mounted per run.
+FROM alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+RUN apk add --no-cache tinyproxy
+COPY infra/egress-proxy/tinyproxy.conf.template /etc/tinyproxy/tinyproxy.conf
+EXPOSE 8888
+# Logging, twice-broken and now fixed. tinyproxy opens LogFile AFTER dropping
+# privileges, so running as root it could not open root-owned /proc/self/fd/1;
+# and it refuses to open a symlink at all ("has been changed before it could be
+# opened"), so /dev/stdout can never work regardless of uid. Either way the
+# perimeter logged nothing: allowlist rejections and provider DNS failures were
+# invisible, which is how a dead provider alias read to the agent as an
+# unexplained "Connection error." Log to a real file owned by the run user and
+# tail it to stdout so `docker logs` sees the perimeter.
+RUN mkdir -p /var/log/tinyproxy && chown nobody /var/log/tinyproxy
+USER nobody
+ENTRYPOINT ["/bin/sh", "-c", \
+  "touch /var/log/tinyproxy/tinyproxy.log && tail -F /var/log/tinyproxy/tinyproxy.log & \
+   exec tinyproxy -d -c /etc/tinyproxy/tinyproxy.conf"]

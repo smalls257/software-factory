@@ -1,0 +1,33 @@
+# api/AGENTS.md
+
+API route handlers are thin HTTP entry points. Parse and validate input,
+call one service, return a typed response. No business logic here.
+
+## Naming
+- File: `route.ts` inside `app/api/{resource}/` (Next.js App Router convention)
+- Export named functions: `GET`, `POST`, `PUT`, `DELETE`
+
+## Structure
+```typescript
+export async function GET(
+    request: Request,
+    { params }: { params: { id: string } }
+): Promise<Response> {
+    const result = await {resource}Service.getById(params.id);
+    if (!result.ok) {
+        return Response.json({ error: result.error }, { status: 404 });
+    }
+    return Response.json(result.value);
+}
+```
+
+## Rules
+- Return `Response.json(...)` — never raw objects
+- Validate input with Zod before passing to the service
+- One service call per handler — no orchestration logic here
+- Use `result.ok` pattern — never throw for expected failures
+
+## Adding a new route
+1. Create `app/api/{resource}/route.ts` for collection endpoints
+2. Create `app/api/{resource}/[id]/route.ts` for item endpoints
+3. No registration needed — Next.js discovers routes from the file system

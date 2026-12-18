@@ -1,0 +1,26 @@
+{
+  "skills": {
+    "names": [
+      "pr-security"
+    ],
+    "prompts": [
+      "ops/triage"
+    ],
+    "mcp_servers": [
+      "repo-mcp"
+    ],
+    "plugins": [
+      "aws-ops"
+    ],
+    "tools": [
+      "read",
+      "grep"
+    ]
+  },
+  "execution_environment": {
+    "max_retries": 2,
+    "readonly": [
+      "."
+    ]
+  }
+}

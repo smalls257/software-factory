@@ -1,0 +1,5 @@
+{
+    "task": "Review the recent code changes in the repository for policy violations",
+    "recipe": "reviewer.yaml",
+    "params": {}
+}

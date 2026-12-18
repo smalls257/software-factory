@@ -1,0 +1,20 @@
+# Fake-named services shaped like docker-compose.yml: only `profiles: [build]` services are images to build.
+services:
+  api:
+    image: fake-api:latest
+  sandbox-alpha:
+    build: {context: ., dockerfile: Dockerfile.alpha}
+    image: fake-sandbox-alpha:latest
+    profiles: [build]
+  sandbox-beta:
+    build: {context: ., dockerfile: Dockerfile.beta}
+    image: fake-sandbox-beta:dev
+    profiles:
+      - build
+  sidecar:
+    build: {context: ., dockerfile: Dockerfile.sidecar}
+    image: fake-sidecar:dev
+    profiles: ["build"]
+  langfuse:
+    image: fake-observability:latest
+    profiles: ["observability"]

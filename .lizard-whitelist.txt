@@ -1,0 +1,28 @@
+# SF-COMP-R001 — cyclomatic-complexity whitelist. DELETE-ONLY.
+#
+# Violation prevented: God Method. The cap is per-FUNCTION and so are the
+# waivers, because the failure is one unit knowing too much. A file-scoped
+# exemption (ruff's only granularity) would let the converged Phase 3 runner
+# grow into a CCN 40 God Method inside an already-exempt file — which is
+# precisely the outcome this whole plan exists to prevent.
+#
+# Entries MUST be file-scoped (`path/to/file.py:function`). A bare function name
+# exempts EVERY same-named function in the tree — measured: a bare `main` entry
+# silently covers more than the one offender it was written for.
+#
+# THE ONLY LEGAL EDIT TO THIS FILE IS DELETING A LINE.
+# scripts/tests/test_complexity_whitelist_is_delete_only.py fails on any added
+# line. Fix the function or delete it; do not exempt a new one.
+#
+# The two worst entries — run_standard_pipeline (CCN 23) and execute_node
+# (CCN 24) — ARE the two rival runners Phase 3 converges. The Phase 3 exit gate
+# asserts this file no longer names either of them, and that they were DELETED
+# rather than re-exempted at a higher threshold.
+#
+# Seeded from a measured scan of the tree and pruned as legacy runners are deleted.
+
+# ── Pre-existing offenders, ordinary refactor backlog ────────────────────────
+factory/nodes/pr.py:_format_changes_section
+factory/output_adapters.py:make_pi_output_callback._on_event
+factory/pty_wrap.py:main
+context-service/src/implementations/llm_client.py:_coerce_to_schema

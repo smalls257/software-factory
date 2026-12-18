@@ -1,0 +1,103 @@
+# Node.js comes from the official image (pinned by digest) rather than a NodeSource setup script piped into
+# bash as root: the script is fetched at build time and can change without any diff here (security sweep F-19).
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS node-runtime
+
+FROM python:3.12-bookworm@sha256:d1f53c761efb83cc3c238a8ee02e85384c7482f2b282fcbc817e5a38e3d55cd7
+
+RUN apt-get update && apt-get install -y \
+    git \
+    curl \
+    jq \
+    unzip \
+    bzip2 \
+    ripgrep \
+    fd-find \
+    && rm -rf /var/lib/apt/lists/* \
+    && ln -s /usr/bin/fdfind /usr/local/bin/fd
+
+# pi's grep and find tools shell out to rg and fd. PI_OFFLINE stops pi from downloading them,
+# so without these packages every agent's search tools fail at call time. Fail the build instead.
+RUN rg --version && fd --version
+
+# Node.js — PI coding agent and pi-mcp-adapter are npm packages regardless of stack
+COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
+COPY --from=node-runtime /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+
+# PI coding agent — version comes from factory/docker/PI_VERSION, the single
+# source of truth shared with the other sandbox images and the integration
+# test guard (factory/tests/test_pi_version_pin.py). Do not hardcode a
+# version literal here — that duplication is exactly how production and the
+# integration tests drifted apart (tracker #27).
+COPY factory/docker/PI_VERSION /tmp/pi-version
+RUN npm install -g @mariozechner/pi-coding-agent@$(cat /tmp/pi-version)
+
+# The quality node runs analyze_files on this interpreter (factory/nodes/
+# quality_sandbox.py), so lizard, multimetric and factory_sdk install into it.
+# Not bare `python3`: an agent venv put first on PATH would shadow it.
+ENV FACTORY_ANALYSIS_PYTHON=/usr/local/bin/python3
+COPY factory/docker/mcp-runtime-requirements.txt factory/docker/analysis-requirements.txt /tmp/
+# Python packages required by factory MCP servers (base image already ships python3/pip)
+RUN "${FACTORY_ANALYSIS_PYTHON}" -m pip install --no-cache-dir --break-system-packages \
+    -r /tmp/mcp-runtime-requirements.txt -r /tmp/analysis-requirements.txt
+
+# factory_sdk hosts factory_sdk.runner.loader, which factory.function_loader
+# re-exports. MCP servers + user node functions imported in the sandbox both
+# need it on PYTHONPATH.
+COPY sdk/ /opt/factory_sdk/
+RUN "${FACTORY_ANALYSIS_PYTHON}" -m pip install --no-cache-dir --break-system-packages /opt/factory_sdk
+
+# Pre-baked venv for project dependency installs (requirements.txt / pyproject.toml)
+# and for running pytest — mirrors the dotnet image's /opt/agent-venv pattern so
+# check_python's `pip install` and `pytest` calls resolve without a PEP 668
+# "externally-managed" bypass flag on every gate run.
+RUN python3 -m venv /opt/agent-venv \
+    && /opt/agent-venv/bin/pip install pip==26.3.1 --quiet \
+    && /opt/agent-venv/bin/pip install --no-cache-dir --quiet pytest==9.2.0
+ENV PATH="/opt/agent-venv/bin:${PATH}"
+
+# Factory Python package — MCP servers run via stdio inside the container.
+COPY factory/ /opt/factory_pkg/factory/
+ENV PYTHONPATH=/opt/factory_pkg
+
+# Non-root user — PI refuses to run as root
+RUN useradd -m -s /bin/bash agent
+# The agent installs the project's packages here, so it must own the environment.
+RUN chown -R agent:agent /opt/agent-venv
+
+# Git identity for agent commits
+RUN git config --global user.name "Software Factory" \
+    && git config --global user.email "agent@noreply.github.com"
+
+# Entrypoint clones the repo on startup when REPO_URL is set
+COPY factory/docker/entrypoint.sh /entrypoint.sh
+COPY factory/docker/warm_mcp_cache.py /warm_mcp_cache.py
+RUN chmod +x /entrypoint.sh
+
+# Engine toolchain manifest (design D7): the label is what the worker reads before any container
+# exists; the file is the same document for code running inside. It declares `pi` only. Keep it
+# equal to factory/docker/engines.json (analysis_python excepted); a test enforces that.
+ARG ENGINES_MANIFEST='{"schema":1,"analysis_python":"/usr/local/bin/python3","engines":{"pi":{"version":"0.57.1","home":"/home/agent","mcp_adapter":"/opt/pi-extensions/lib/node_modules/pi-mcp-adapter/index.ts","artifact_root":"/home/agent/.factory-artifacts"}}}'
+LABEL factory.engines=$ENGINES_MANIFEST
+RUN mkdir -p /etc/factory && printf '%s' "$ENGINES_MANIFEST" > /etc/factory/engines.json
+
+WORKDIR /workspace
+RUN chown agent:agent /workspace
+
+USER agent
+ENV HOME=/home/agent
+
+# pi-mcp-adapter so MCP server configs are bridged as PI tools
+ARG INSTALL_MCP_ADAPTER=true
+# Outside /home: the sandbox envelope mounts a tmpfs over /home (agent_workspace/_envelope.py),
+# which hid an adapter installed there, and pi skips an -e path that does not exist without a word.
+USER root
+RUN if [ "$INSTALL_MCP_ADAPTER" = "true" ]; then \
+      npm install -g --prefix /opt/pi-extensions pi-mcp-adapter@2.4.0; \
+    fi
+USER agent
+ENV PI_OFFLINE=true
+
+ENTRYPOINT ["/entrypoint.sh"]
+CMD ["tail", "-f", "/dev/null"]

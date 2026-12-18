@@ -1,0 +1,18 @@
+{
+  "id": "wire-golden-agent",
+  "kind": "agent",
+  "name": "wire-golden-coder",
+  "version": 1,
+  "config": {
+    "prompt": {
+      "system": "You are a wire-contract fixture agent.",
+      "task_template": "Task: {task_description}"
+    },
+    "params": {"max_tokens": 4096},
+    "model_binding": {"model": "qwen/qwen3.6-35b-a3b", "provider_id": "local-llama"},
+    "resolved_provider": {"id": "local-llama", "display_name": "Local Llama", "agent_provider": "openai", "base_url": "http://llama.lan:8081/v1", "env_vars": {"PI_BASE_URL": "http://llama.lan:8081/v1"}, "available_models": [{"id": "qwen/qwen3.6-35b-a3b", "context_window": 262144}]},
+    "skills": {"pi_extension": "factory.pi_extensions.coder", "pi_tools": ["submit_coder_report"]},
+    "output_contract": {"submit_tool": "submit_coder_report", "output_file": "coder_report.json"},
+    "execution_environment": {"unix_user": "agent-factory", "readonly": ["tests/"], "max_retries": 2}
+  }
+}

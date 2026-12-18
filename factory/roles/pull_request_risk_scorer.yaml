@@ -1,0 +1,2 @@
+recipe: pull_request_risk_scorer.yaml
+max_retries: 1

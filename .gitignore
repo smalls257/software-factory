@@ -1,0 +1,71 @@
+# macOS
+.DS_Store
+*.swp
+*.swo
+*~
+
+# Secrets
+.env
+.env.*
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+frontend/dist/
+
+# .NET build output (root-level catch-all; orchestrator/.gitignore handles its own)
+**/bin/
+**/obj/
+
+# Run output & static analysis artifacts
+run_output.txt
+report.xml
+*.sarif
+
+# Claude Code session state
+.claude/scheduled_tasks.lock
+.claude/settings.local.json
+
+# Superpowers plugin session artifacts
+.superpowers/
+
+# Playwright MCP browser logs
+factory/.playwright-mcp/
+.playwright-mcp/
+
+# Sandbox run temp dirs (should live outside the repo, but belt-and-suspenders)
+factory/tmp/
+tmp/
+
+# Ad-hoc dev screenshots — keep out of the framework tree
+factory/*.png
+# Root-level screenshots and archives — discovery/UAT cruft that accumulates
+/*.png
+/*.zip
+
+# Playwright test runner output
+test-results/
+playwright-report/
+
+# Superpowers planning docs — local working scratch, not for repo
+docs/superpowers/
+
+# Persistent data directories (live on host, not inside Docker.raw)
+data/
+.worktrees/
+
+# Local agent scratch — session artifacts, not repo content
+.claire/
+.eval-packs/
+.local-claude-bridge.pid

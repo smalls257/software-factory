@@ -1,0 +1,24 @@
+{
+  "content_hash": "665f0d2ff85ca097123d1b60265b454473fc3dc5b87183cffaafc216600c0d72",
+  "description": "Pushes the run's branch and opens a draft pull request labeled agent-failed, with a failure report, so a person can pick up the work. Use when a run has exhausted its attempts and the partial work should be handed to a person. Do not use to open a pull request for passing work (open_pull_request does that).",
+  "function_ref": "factory.nodes.publish_failed_work.publish_failed_work_node",
+  "gate_policy": null,
+  "history": {
+    "1": "665f0d2ff85ca097123d1b60265b454473fc3dc5b87183cffaafc216600c0d72"
+  },
+  "name": "publish_failed_work",
+  "node_type": "action",
+  "operation_summary": "Terminal node. Commits and force-pushes the working tree, opens or updates a draft PR, and marks the run failed. Sets error when the draft PR could not be published.",
+  "reads": [],
+  "required_secrets": [],
+  "tags": [
+    "pipeline",
+    "standard"
+  ],
+  "title": "Publish failed work",
+  "version": 1,
+  "writes": [
+    "status",
+    "error"
+  ]
+}

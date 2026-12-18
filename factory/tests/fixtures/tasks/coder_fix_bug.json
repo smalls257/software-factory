@@ -1,0 +1,5 @@
+{
+    "task": "Fix the discount calculation bug in src/app.py. The percent parameter should be divided by 100 before multiplying. E.g. calculate_discount(100.0, 10) should return 90.0.",
+    "recipe": "coder.yaml",
+    "params": {}
+}

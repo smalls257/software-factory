@@ -1,0 +1,9 @@
+## TypeScript / Node
+node_modules/
+dist/
+.next/
+out/
+coverage/
+.env.local
+.env*.local
+npm-debug.log*

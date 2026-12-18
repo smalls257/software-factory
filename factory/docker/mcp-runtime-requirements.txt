@@ -1,0 +1,8 @@
+# Python packages every image that runs factory MCP servers needs, pinned exactly (security sweep F-18, F-19).
+# A floating `mcp>=1.0,<2` once resolved to a release with 11 advisories; bump these deliberately, then re-run
+# an audit (osv.dev or pip-audit) and factory/tests/test_engine_launch_conformance.py.
+# mcp stays below 2: 2.x renamed FastMCP and breaks every server under factory/mcp_servers/.
+httpx==0.29.0
+mcp==1.30.0
+PyJWT==2.15.1
+cryptography==51.0.1

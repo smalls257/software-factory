@@ -1,0 +1,34 @@
+rules:
+  - id: ORCH-API-R012
+    pattern-regex: '\[AllowAnonymous\]'
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Api/Controllers/"
+      exclude:
+        - "**/Controllers/WebhooksController.cs"
+        # AlertWebhooksController validates external Grafana/Datadog/PagerDuty/SNS
+        # payloads using X-Factory-Webhook-Token against FACTORY_WEBHOOK_SECRET.
+        - "**/Controllers/AlertWebhooksController.cs"
+    message: |
+      ORCH-API-R012: [AllowAnonymous] is reserved for controllers that perform
+      their own request authentication (webhook HMAC)
+      and the /health endpoint. Adding it anywhere else bypasses the default-deny
+      authorization policy. If a new anonymous route is required, document why
+      in the PR and extend paths.exclude in this rule.
+    languages: [generic]
+    severity: ERROR
+
+  # H1: helper sessions (Terminal/Copilot) run agent-reachable containers.
+  # The PEM mints GitHub tokens, so it must never be mounted or forwarded there.
+  - id: ORCH-SEC-R020
+    pattern-regex: 'GITHUB_APP_PRIVATE_KEY'
+    paths:
+      include:
+        - "**/FactoryOrchestrator.Infrastructure/Process/"
+        - "**/FactoryOrchestrator.Infrastructure/Pi/"
+    message: |
+      ORCH-SEC-R020: helper-session code must not reference GITHUB_APP_PRIVATE_KEY.
+      The App key mints GitHub tokens; forwarding it into a helper container hands
+      that power to an agent. The worker owns GitHub credentials.
+    languages: [generic]
+    severity: ERROR

@@ -1,0 +1,28 @@
+# `agents` columns (context-service/migrations/042_agents_registry.sql) that
+# PinCompiler deliberately does NOT carry into the run.
+#
+# expires: 2027-02-28
+# owner: composition-core
+# reason: Seeded at the wire-golden gate's landing. Row-fact columns are excluded
+# permanently and by name below; anything else here is a gap with a death date.
+#
+# Violation prevented: Silent Fallback. Twice in slice 3 a declared column never
+# reached the run while every test stayed green (skills / I2,
+# output_contract+execution_environment / B3). A column that does not cross must
+# be a written, owned, dated decision — not an omission nobody noticed.
+#
+# THIS LIST MAY ONLY SHRINK. scripts/tests/test_pin_wire_contract_columns.py
+# fails if a column outside this list is absent from the golden, and fails if a
+# listed column starts appearing (delete its line — a spent exception is a Fossil).
+#
+# PERMANENT, not gaps: row facts, excluded from the content hash for the same
+# reason (context-service pin_repository._curate_config / _NON_CONTENT_KEYS).
+id
+namespace
+name
+version
+description
+derived_from
+is_active
+created_at
+updated_at

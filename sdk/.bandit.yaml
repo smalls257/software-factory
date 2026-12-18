@@ -1,0 +1,16 @@
+# Bandit on the runner harness only — user-code bans live in the semgrep rule pack.
+#
+# Bandit's YAML config does not gate on severity or confidence; those are CLI-only.
+# Canonical invocation that enforces the MEDIUM+ gate the runner promises:
+#
+#   bandit -ll -ii -r src/factory_sdk/runner
+#
+# -ll  → severity ≥ MEDIUM (medium and high block)
+# -ii  → confidence ≥ MEDIUM
+# -r   → recursive into the runner package
+#
+# The plan's `level:` / `confidence:` / `include:` keys are not part of bandit's
+# config schema and were silently filtering the scan to 0 LOC. This file remains
+# at the spec'd path as the Anchor: human readers and CI find the gate here.
+exclude_dirs:
+  - tests

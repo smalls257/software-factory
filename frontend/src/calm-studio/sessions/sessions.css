@@ -1,0 +1,35 @@
+/* Sessions workspace styles. Kept out of calmStudio.css so concurrent workspace edits do not collide. */
+
+/* SE-14: the list may use a wide viewport; the base 1100px column leaves ~800px empty at 1920. */
+.container-calm.container-calm--sessions { max-width: min(1480px, 100%); }
+
+/* SE-1: the title button is the row's single keyboard target; ::after stretches it over the whole row. */
+.session-row { position: relative; }
+.session-title-btn {
+  background: none; border: 0; padding: 0; font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+  min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.session-title-btn::after { content: ''; position: absolute; inset: 0; }
+.session-title-btn:focus-visible { outline: none; }
+.session-row:has(.session-title-btn:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.session-meta a, .session-meta button, .session-actions { position: relative; z-index: 1; }
+
+.session-headline { margin-top: 3px; font-size: 12.5px; color: var(--ink); }
+.session-id { color: var(--muted); }
+.session-details { white-space: pre-wrap; margin-top: 6px; font-size: 12.5px; max-width: 110ch; overflow-wrap: anywhere; }
+
+/* SE-8, SE-9: ids are plain, copyable text, never styled like links. */
+.copy-id { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.copy-id__value { font-size: 11.5px; }
+.copy-id__btn { font-size: 11px; padding: 1px 6px; }
+.technical-details { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 14px; font-size: 12px; color: var(--muted); }
+.drawer-pin-btn { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.health-pill-link { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.health-pill-link:hover { text-decoration: underline; }
+.session-top { flex-wrap: nowrap; }
+
+/* SE-13: filters apply live, so the history bar is a compact row of filters plus an optional count/pager. */
+.history-controls { padding: 9px 14px; margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.history-count { font-size: 12px; color: var(--muted); }
+.history-count strong { color: var(--ink); }
+.history-filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }

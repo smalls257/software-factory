@@ -1,0 +1,13 @@
+rules:
+  - id: SDK-RUNNER-R003-no-http-imports
+    pattern-either:
+      - pattern: import requests
+      - pattern: import httpx
+      - pattern: from requests import $X
+      - pattern: from httpx import $X
+    paths:
+      include:
+        - "sdk/src/factory_sdk/runner/**"
+    message: "SDK-RUNNER-R003: Runner harness must not make HTTP calls. User code makes its own imports."
+    languages: [python]
+    severity: ERROR

@@ -1,0 +1,59 @@
+# {{ service_name }}.UnitTests — AGENTS.md
+
+Unit tests cover Application services and Domain logic in isolation.
+No database, no HTTP, no external services — everything is mocked via Moq.
+
+## Structure
+```
+tests/{{ service_name }}.UnitTests/
+  Services/    ← one test class per IXxxService implementation
+  Domain/      ← tests for entity behaviour and domain rules
+```
+
+## Naming
+`{Method}_{Scenario}_{ExpectedResult}`
+Examples: `GetAsync_OrderExists_ReturnsOrderDto`, `CreateAsync_InvalidEmail_ReturnsFailure`
+
+## Test class conventions
+```csharp
+public class OrderServiceTests
+{
+    private readonly Mock<IOrderRepository> _repository = new();
+    private readonly OrderService _sut;
+
+    public OrderServiceTests()
+    {
+        _sut = new OrderService(_repository.Object);
+    }
+
+    [Fact]
+    public async Task GetAsync_OrderExists_ReturnsOrderDto()
+    {
+        // Arrange
+        var order = new Order { Id = Guid.NewGuid(), CustomerEmail = "a@b.com" };
+        _repository.Setup(r => r.GetByIdAsync(order.Id, default)).ReturnsAsync(order);
+
+        // Act
+        var result = await _sut.GetAsync(order.Id, default);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal(order.Id, result.Value!.Id);
+    }
+
+    [Fact]
+    public async Task GetAsync_OrderNotFound_ReturnsFailure()
+    {
+        _repository.Setup(r => r.GetByIdAsync(It.IsAny<Guid>(), default)).ReturnsAsync((Order?)null);
+        var result = await _sut.GetAsync(Guid.NewGuid(), default);
+        Assert.False(result.IsSuccess);
+    }
+}
+```
+
+## Rules
+- Every public service method needs at minimum one happy-path and one failure-path test
+- Mock only at the interface boundary — never mock concrete classes
+- Never hit the database or network in unit tests
+- Do not modify files under `src/` to make tests pass — fix the tests or report a blocker
+- Run `dotnet test` when done; fix any compilation errors in tests only

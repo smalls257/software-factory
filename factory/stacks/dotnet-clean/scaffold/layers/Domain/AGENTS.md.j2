@@ -1,0 +1,49 @@
+# {{ service_name }}.Domain — AGENTS.md
+
+Domain is the innermost layer. It has zero external dependencies — no EF Core,
+no ASP.NET, no NuGet packages beyond the SDK. If you feel the urge to add a
+package here, stop and reconsider the design.
+
+## What belongs here
+- Entities (`public class Order { ... }`)
+- Value objects (`public record Money(decimal Amount, string Currency)`)
+- Domain events (`public record OrderPlaced(Guid OrderId, DateTime PlacedAt)`)
+- Domain exceptions (`public class InsufficientStockException : Exception`)
+- Enumerations used across layers
+
+## What does NOT belong here
+- EF Core attributes or `DbContext`
+- Service interfaces (`IOrderService` goes in Application)
+- Repository interfaces (`IOrderRepository` goes in Application)
+- DTOs or request/response models
+
+## Structure
+```
+src/{{ service_name }}.Domain/
+  Entities/        ← aggregate roots and child entities
+  ValueObjects/    ← immutable value types
+  Events/          ← domain events (records)
+  Exceptions/      ← domain-specific exceptions
+```
+
+## Entity conventions
+```csharp
+public class Order
+{
+    public Guid Id { get; private set; } = Guid.NewGuid();
+    public required string CustomerEmail { get; init; }
+    public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
+
+    // Navigation properties — EF Core sets these; never null in practice
+    public List<OrderLine> Lines { get; private set; } = [];
+
+    // Behaviour lives on the entity, not in a service
+    public void AddLine(Product product, int quantity) { ... }
+}
+```
+
+## Rules
+- Use `private set` / `init` to keep entities from being mutated arbitrarily
+- Keep collections private; expose via methods (`AddLine`, `Remove`, etc.)
+- No async methods — domain logic is synchronous
+- `CreatedAt` defaults to `DateTime.UtcNow`; always UTC

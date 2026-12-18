@@ -1,0 +1,9 @@
+rules:
+  - id: SDK-RUNNER-R002-no-json-dumps-in-emit
+    pattern: real_stdout.write(json.dumps(...))
+    paths:
+      include:
+        - "sdk/src/factory_sdk/runner/**"
+    message: "SDK-RUNNER-R002: Serialize via NodeResponse.model_dump_json() — pydantic enforces schema."
+    languages: [python]
+    severity: ERROR

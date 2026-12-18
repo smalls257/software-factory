@@ -1,0 +1,31 @@
+{
+  "content_hash": "35e8e5dbcfa96b57c10cc675ed1f3037c1cb1951178e93136c894b6fecc67826",
+  "description": "Installs a TypeScript project, typechecks it and runs its tests inside the sandbox, and reports passed, failed or could_not_run. A project with no test script, or whose tests count as zero, is failed. Use when a TypeScript change needs a deterministic verdict before review. Do not use for other stacks or for lint (version 1 has none).",
+  "function_ref": "factory.nodes.check_typescript.check_typescript_node",
+  "gate_policy": "fail_closed",
+  "history": {
+    "1": "35e8e5dbcfa96b57c10cc675ed1f3037c1cb1951178e93136c894b6fecc67826"
+  },
+  "name": "check_typescript",
+  "node_type": "gate",
+  "operation_summary": "",
+  "reads": [
+    "workspace",
+    "container_id"
+  ],
+  "required_secrets": [],
+  "tags": [
+    "check",
+    "typescript"
+  ],
+  "title": "Check TypeScript project",
+  "version": 1,
+  "writes": [
+    "check_outcome",
+    "check_report",
+    "gate_passed",
+    "error",
+    "error_category",
+    "test_summary"
+  ]
+}

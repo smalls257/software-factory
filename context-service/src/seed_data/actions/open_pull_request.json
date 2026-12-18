@@ -1,0 +1,31 @@
+{
+  "content_hash": "4d27f7e7c66611791ee64b1da98bb0c0d80e6db0fdfc1f25367e54b117adef0e",
+  "description": "Opens a pull request for the run's branch, or updates the one that exists. Use when the branch has been pushed and the work is ready for review. Do not use to push commits (commit_and_push does that) or to publish work that failed (publish_failed_work does that).",
+  "function_ref": "factory.nodes.open_pull_request.open_pull_request_node",
+  "gate_policy": null,
+  "history": {
+    "1": "4d27f7e7c66611791ee64b1da98bb0c0d80e6db0fdfc1f25367e54b117adef0e"
+  },
+  "name": "open_pull_request",
+  "node_type": "action",
+  "operation_summary": "Creates or updates a GitHub pull request from the working branch. Uses the git log to generate the PR title and body. Writes pr_url and pr_number.",
+  "reads": [
+    "repo",
+    "branch",
+    "workspace",
+    "task",
+    "start_ms"
+  ],
+  "required_secrets": [],
+  "tags": [
+    "pipeline",
+    "standard"
+  ],
+  "title": "Open pull request",
+  "version": 1,
+  "writes": [
+    "pr_url",
+    "pr_number",
+    "error"
+  ]
+}

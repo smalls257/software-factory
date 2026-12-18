@@ -1,0 +1,44 @@
+{
+  "entry_node": "test-wp3b-coder",
+  "nodes": [
+    {
+      "id": "test-wp3b-coder",
+      "kind": "agent",
+      "name": "test-wp3b-coder",
+      "version": 1,
+      "config": {}
+    },
+    {
+      "id": "test-wp3b-reviewer",
+      "kind": "agent",
+      "name": "test-wp3b-reviewer",
+      "version": 1,
+      "config": {}
+    }
+  ],
+  "edges": [
+    {
+      "source": "test-wp3b-coder",
+      "target": "test-wp3b-reviewer",
+      "condition": {
+        "op": "is_null",
+        "field": "error"
+      }
+    },
+    {
+      "source": "test-wp3b-coder",
+      "target": "END",
+      "condition": {
+        "op": "is_not_null",
+        "field": "error"
+      }
+    },
+    {
+      "source": "test-wp3b-reviewer",
+      "target": "END",
+      "condition": {
+        "always": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+# Node.js comes from the official image (pinned by digest) rather than a NodeSource setup script piped into
+# bash as root: the script is fetched at build time and can change without any diff here (security sweep F-19).
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS node-runtime
+
+FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    sudo \
+    ca-certificates \
+    curl \
+    gnupg \
+    bzip2 \
+    openssh-client \
+    && install -m 0755 -d /etc/apt/keyrings \
+    && curl -fsSL https://download.docker.com/linux/debian/gpg -o /tmp/key.asc \
+    && gpg --show-keys --with-colons /tmp/key.asc | awk -F: '/^fpr/{print $10}' | grep -qx 9DC858229FC7DD38854AE2D88D81803C0EBFCD88 \
+    && gpg --dearmor -o /etc/apt/keyrings/docker.gpg < /tmp/key.asc \
+    && rm /tmp/key.asc \
+    && chmod a+r /etc/apt/keyrings/docker.gpg \
+    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/debian $(. /etc/os-release && echo "$VERSION_CODENAME") stable" > /etc/apt/sources.list.d/docker.list \
+    && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /tmp/key.asc \
+    && gpg --show-keys --with-colons /tmp/key.asc | awk -F: '/^fpr/{print $10}' | grep -qx 2C6106201985B60E6C7AC87323F3D4EA75716059 \
+    && mv /tmp/key.asc /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+    && chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list \
+    && apt-get update && apt-get install -y --no-install-recommends docker-ce-cli docker-compose-plugin gh \
+    && rm -rf /var/lib/apt/lists/*
+
+# Unix-user isolation: every agent role runs as its own OS user via `sudo -u`.
+# Users and sudoers are baked into the image so FACTORY_ISOLATION=unix_user has
+# its preconditions met by construction — no host setup script required.
+# Roles → users mapping mirrors factory/roles/*.yaml `unix_user:` fields:
+#   coder        → agent-coder
+#   reviewer     → agent-reviewer
+#   test_writer  → agent-test-writer
+#   tech_analyst → agent-intake
+#   (global fallback for FACTORY_AGENT_USER) → agent-factory
+RUN for u in agent-factory agent-coder agent-reviewer agent-test-writer agent-intake; do \
+        useradd -r -s /bin/false -d /nonexistent "$u"; \
+    done \
+    && printf 'root ALL=(agent-factory,agent-coder,agent-reviewer,agent-test-writer,agent-intake) NOPASSWD:SETENV: ALL\n' \
+        > /etc/sudoers.d/factory-agents \
+    && chmod 440 /etc/sudoers.d/factory-agents \
+    && visudo -cf /etc/sudoers.d/factory-agents
+
+# Node.js + PI coding agent — version comes from factory/docker/PI_VERSION,
+# the single source of truth shared with the sandbox images and the
+# integration test guard (factory/tests/test_pi_version_pin.py). This install
+# used to be unpinned, so it silently tracked npm "latest" while the sandbox
+# images stayed pinned to 0.57.1 — the drift that made tracker #27's
+# integration tests exercise a pi version production never runs.
+COPY factory/docker/PI_VERSION /tmp/pi-version
+# The CLI engine's npm package is a build argument, not a literal: which vendor's binary the worker host
+# carries is deployment data (docker-compose.yml), and no Dockerfile may name an engine vendor.
+ARG CLI_ENGINE_PACKAGE=
+COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
+COPY --from=node-runtime /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+    && npm install -g @mariozechner/pi-coding-agent@$(cat /tmp/pi-version) ${CLI_ENGINE_PACKAGE} \
+    && npm install -g --prefix /opt/pi-extensions pi-mcp-adapter@2.4.0
+# Declares the adapter to the local sandbox driver, as engines.json does for the sandbox images: a
+# local pi run submits through the shared MCP server, and pi refuses that plan without an adapter.
+ENV FACTORY_PI_MCP_ADAPTER=/opt/pi-extensions/lib/node_modules/pi-mcp-adapter/index.ts
+
+# Install Python dependencies before copying source for layer caching.
+# factory/pyproject.toml is the single source of truth: an inline list here
+# drifted from it and shipped an image without paramiko, which catalog nodes
+# import in-process. tests/test_worker_image_dependencies.py checks this set
+# covers every third-party import in the shipped code.
+COPY factory/pyproject.toml factory/docker/image_requirements.py /tmp/factory-deps/
+RUN python /tmp/factory-deps/image_requirements.py /tmp/factory-deps/pyproject.toml \
+        > /tmp/factory-deps/requirements.txt \
+    && pip install --no-cache-dir -r /tmp/factory-deps/requirements.txt
+
+# factory_sdk is the canonical home for `factory_sdk.runner.loader`, which
+# `factory.function_loader` re-exports, so the worker image must have
+# factory_sdk installed before factory source lands.
+COPY sdk/ /opt/factory_sdk/
+RUN pip install --no-cache-dir /opt/factory_sdk
+
+# Copy factory source — mirrors the existing sandbox Dockerfile pattern.
+# With PYTHONPATH=/opt/factory_pkg, `import factory` resolves to this directory.
+COPY factory/ /opt/factory_pkg/factory/
+# Egress sidecar config template. factory/sandbox/egress_proxy.py resolves it as
+# parents[2]/infra/egress-proxy/, i.e. relative to /opt/factory_pkg — so it must
+# sit beside factory/, not inside it. Every repo-backed run needs this to build
+# its per-run tinyproxy allowlist; without it create_sandbox dies and the run
+# never gets a network perimeter.
+COPY infra/ /opt/factory_pkg/infra/
+ENV PYTHONPATH=/opt/factory_pkg
+
+CMD ["python", "-m", "factory.worker_loop"]

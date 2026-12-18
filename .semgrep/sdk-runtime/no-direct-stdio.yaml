@@ -1,0 +1,13 @@
+rules:
+  - id: SDK-RUNNER-R001-no-print
+    pattern-either:
+      - pattern: print(...)
+      - pattern: sys.stdout.write(...)
+    paths:
+      include:
+        - "sdk/src/factory_sdk/runner/**"
+      exclude:
+        - "sdk/src/factory_sdk/runner/__main__.py"
+    message: "SDK-RUNNER-R001: Wire writes go through NodeResponse.model_dump_json() in __main__.py."
+    languages: [python]
+    severity: ERROR

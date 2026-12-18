@@ -1,0 +1,9 @@
+/* Settings workspace: per-card save feedback and provider row layout. */
+.settings-inline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.settings-inline .input { flex: 1; min-width: 180px; }
+.settings-save-status { display: inline-flex; min-height: 20px; }
+.settings-provider-url { font-size: 12px; margin-top: 2px; }
+.settings-provider-url.is-duplicate { color: var(--warn, #9a6700); }
+.settings-overflow { position: relative; }
+.settings-overflow-menu { position: absolute; right: 0; top: 100%; z-index: 5; min-width: 190px; padding: 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface, #fff); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); display: flex; flex-direction: column; gap: 6px; }
+.settings-cloud-toggle { display: flex; align-items: center; gap: 8px; font-size: 12.5px; margin-bottom: 10px; }

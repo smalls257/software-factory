@@ -1,0 +1,43 @@
+# services/AGENTS.md
+
+Services own all business logic. Each service is an interface plus one
+struct implementation. Handlers depend on the interface only.
+
+## Naming
+- Interface: `{Resource}Service` in `services/{resource}_service.go`
+- Implementation: `{resource}Service` struct (unexported)
+- Constructor: `New{Resource}Service(...) {Resource}Service`
+
+## Structure
+```go
+type {Resource}Service interface {
+    Get(ctx context.Context, id uuid.UUID) (*{Resource}, error)
+    Create(ctx context.Context, req Create{Resource}Request) (*{Resource}, error)
+}
+
+type {resource}Service struct {
+    repo {Resource}Repository
+}
+
+func New{Resource}Service(repo {Resource}Repository) {Resource}Service {
+    return &{resource}Service{repo: repo}
+}
+
+func (s *{resource}Service) Get(ctx context.Context, id uuid.UUID) (*{Resource}, error) {
+    entity, err := s.repo.GetByID(ctx, id)
+    if err != nil {
+        return nil, fmt.Errorf("get {resource} %s: %w", id, err)
+    }
+    return entity, nil
+}
+```
+
+## Rules
+- Return `(T, error)` — wrap errors with `fmt.Errorf("context: %w", err)`
+- Inject the repository interface — never a concrete struct or DB connection
+- Keep functions under 15 lines; extract named helpers for longer logic
+- No `http` package imports inside services
+
+## Adding a new service
+1. Create `services/{resource}_service.go` with interface and implementation
+2. Wire in `main.go`: `{resource}Svc := services.New{Resource}Service(repo)`

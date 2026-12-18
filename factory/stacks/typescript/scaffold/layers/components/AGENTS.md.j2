@@ -1,0 +1,38 @@
+# components/AGENTS.md
+
+Components are React Server Components by default. Add `"use client"` only
+when you need interactivity (event handlers, useState, useEffect).
+
+## Naming
+- File: `{ComponentName}.tsx` (PascalCase)
+- One component per file
+- Co-locate sub-components in the same file if they're only used there
+
+## Structure
+```typescript
+// Server component (default)
+interface {Component}Props {
+    id: string;
+}
+
+export async function {Component}({ id }: {Component}Props) {
+    const data = await fetch{Resource}(id);
+    return <div>{data.name}</div>;
+}
+
+// Client component — only when needed
+"use client";
+export function {Component}Interactive({ onSubmit }: { onSubmit: () => void }) {
+    return <button onClick={onSubmit}>Submit</button>;
+}
+```
+
+## Rules
+- Prefer server components — keep data fetching at the component level
+- Props interfaces are required on every component — no implicit `any`
+- Extract repeated JSX into named sub-components, not inline functions
+- No direct `fetch` calls in client components — use server actions or API routes
+
+## Adding a new component
+1. Create `components/{ComponentName}.tsx`
+2. Import and use in the relevant page or parent component

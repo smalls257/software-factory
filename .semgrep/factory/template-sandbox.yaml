@@ -1,0 +1,25 @@
+# FACTORY-TEMPLATE-R001 — agent prompt templates are untrusted code (F-13).
+#
+# Violation prevented: Infected Core. Template source arrives from
+# POST /agent-definitions and synced agent packs; a bare jinja2.Environment or
+# Template lets `{{ cycler.__init__.__globals__... }}` run in the worker, which
+# is root and holds the Docker socket. All rendering goes through
+# factory/agents/prompt_templates.py (SandboxedEnvironment).
+rules:
+  - id: FACTORY-TEMPLATE-R001
+    message: >
+      FACTORY-TEMPLATE-R001: render templates with
+      factory.agents.prompt_templates.render_prompt_template, never a bare
+      jinja2 Environment/Template (they are not sandboxed).
+    severity: ERROR
+    languages: [python]
+    paths:
+      include:
+        - "/factory/**/*.py"
+      exclude:
+        - "/factory/tests/**"
+    pattern-either:
+      - pattern: jinja2.Environment(...)
+      - pattern: jinja2.Template(...)
+      - pattern: Environment(...)
+      - pattern: Template(...)

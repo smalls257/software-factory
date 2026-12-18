@@ -1,0 +1,27 @@
+name: Deploy
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # Off until the repo has a server to deploy to: set the DEPLOY_ENABLED variable and the DEPLOY_* secrets.
+    if: github.event.pull_request.merged == true && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to server
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1
+        with:
+          host: ${{ "{{" }} secrets.DEPLOY_HOST {{ "}}" }}
+          username: ${{ "{{" }} secrets.DEPLOY_USER {{ "}}" }}
+          key: ${{ "{{" }} secrets.DEPLOY_SSH_KEY {{ "}}" }}
+          script: |
+            cd {{ deploy_path }}
+            git pull origin main
+            docker compose build {{ service_name }}
+            docker compose up -d {{ service_name }}

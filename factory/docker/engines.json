@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "analysis_python": "/usr/local/bin/python3",
+  "engines": {
+    "pi": {
+      "version": "0.57.1",
+      "home": "/home/agent",
+      "mcp_adapter": "/opt/pi-extensions/lib/node_modules/pi-mcp-adapter/index.ts",
+      "artifact_root": "/home/agent/.factory-artifacts"
+    }
+  }
+}

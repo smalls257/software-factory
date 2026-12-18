@@ -1,0 +1,32 @@
+rules:
+  - id: ORCH-CORE-R003
+    patterns:
+      - pattern-either:
+          - pattern: using Dapper;
+          - pattern: using Temporalio;
+          - pattern: using Temporalio.$X;
+          - pattern: using StackExchange.Redis;
+          - pattern: using StackExchange.Redis.$X;
+          - pattern: using Microsoft.AspNetCore;
+          - pattern: using Microsoft.AspNetCore.$X;
+          - pattern: using MediatR;
+          - pattern: using Mediator;
+          - pattern: using Microsoft.Extensions.DependencyInjection;
+          - pattern: using Microsoft.Extensions.Logging;
+          - pattern: using Npgsql;
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Core/"
+    message: "ORCH-CORE-R003: Core must not import infrastructure namespaces."
+    languages: [csharp]
+    severity: ERROR
+
+  - id: ORCH-CORE-R008
+    pattern: throw $EXPR;
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Core/Models/"
+        - "**/orchestrator/src/FactoryOrchestrator.Core/Events/"
+    message: "ORCH-CORE-R008: No throw statements in Models/ or Events/."
+    languages: [csharp]
+    severity: ERROR

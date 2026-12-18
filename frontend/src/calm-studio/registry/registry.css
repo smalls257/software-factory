@@ -1,0 +1,29 @@
+/* Org Registry + shared registry panels. Kept out of calmStudio.css so concurrent UX work does not collide. */
+.registry-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; margin-bottom: 20px; flex-wrap: wrap; }
+.registry-toolbar__namespace { display: flex; align-items: center; gap: 8px; }
+.registry-toolbar__namespace .field-label { margin: 0; }
+.registry-toolbar__namespace .select { width: auto; min-width: 120px; }
+
+.registry-stack { display: flex; flex-direction: column; gap: 16px; }
+.registry-stack--tight { gap: 10px; }
+.registry-card-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.registry-card-head { padding: 10px 14px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+.registry-card-title { font-size: 14px; margin: 0 0 10px; }
+.registry-card-row .registry-card-title { margin: 0; }
+.registry-hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.registry-empty-cell { text-align: center; color: var(--muted); }
+.registry-cell-end { text-align: right; }
+.registry-inline-form { display: flex; align-items: center; gap: 8px; }
+.registry-inline-form .field-label { margin: 0; }
+.registry-cap-input { width: 78px; }
+
+.registry-search-grid { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: end; }
+.registry-pin-grid { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+.registry-pin-grid > div { flex: 1 1 140px; }
+.registry-pin-grid input[type='range'] { width: 100%; }
+
+.registry-submit { align-self: flex-start; width: auto; }
+.registry-add-toggle { margin-top: 14px; }
+.registry-mcp-form { margin: 14px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; align-items: start; }
+.registry-mcp-form__actions { display: flex; gap: 8px; }
+.registry-mcp-problem { color: var(--danger); font-size: 12.5px; }

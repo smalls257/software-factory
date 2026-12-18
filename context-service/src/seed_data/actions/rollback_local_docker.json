@@ -1,0 +1,22 @@
+{
+  "content_hash": "3677f847079403a8d7919904f4446304847fcd90431804e4bdaa356ac11ee466",
+  "description": "Re-runs `docker compose up -d` on this machine with the previous artifact ref. Use when a deploy_to_local_docker went wrong and the old version must come back. Do not use for a remote host (rollback_over_ssh) or a first deploy.",
+  "function_ref": "factory.catalog_nodes.rollback_local_docker.NODE_IMPL.run",
+  "gate_policy": null,
+  "history": {
+    "1": "3677f847079403a8d7919904f4446304847fcd90431804e4bdaa356ac11ee466"
+  },
+  "name": "rollback_local_docker",
+  "node_type": "action",
+  "operation_summary": "",
+  "reads": [],
+  "required_secrets": [],
+  "tags": [
+    "deploy"
+  ],
+  "title": "Roll back local Docker",
+  "version": 1,
+  "writes": [
+    "artifact_ref"
+  ]
+}

@@ -1,0 +1,5 @@
+{
+    "task": "Review the recent code changes. A prior review requested: use result objects instead of exceptions for parse failures.",
+    "recipe": "reviewer.yaml",
+    "params": {}
+}

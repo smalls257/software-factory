@@ -1,0 +1,30 @@
+{
+  "content_hash": "a84811f6bd2277d449fb812f29b7ed6260a3cbb6e70b6f9880cf2e5751ab117a",
+  "description": "Connects to a host over SSH, writes a docker-compose.yml, and runs `docker compose up -d`. Use when the target is a remote machine reachable by SSH. Do not use for this machine's own Docker (deploy_to_local_docker) or to undo a deploy.",
+  "function_ref": "factory.catalog_nodes.deploy_over_ssh.NODE_IMPL.run",
+  "gate_policy": null,
+  "history": {
+    "1": "a84811f6bd2277d449fb812f29b7ed6260a3cbb6e70b6f9880cf2e5751ab117a"
+  },
+  "name": "deploy_over_ssh",
+  "node_type": "action",
+  "operation_summary": "",
+  "reads": [],
+  "required_secrets": [
+    {
+      "name": "SSH_DEPLOY_KEY",
+      "required": true,
+      "scope_kind": "env"
+    }
+  ],
+  "tags": [
+    "deploy"
+  ],
+  "title": "Deploy over SSH",
+  "version": 1,
+  "writes": [
+    "artifact_ref",
+    "previous_artifact_ref",
+    "deployed_url"
+  ]
+}

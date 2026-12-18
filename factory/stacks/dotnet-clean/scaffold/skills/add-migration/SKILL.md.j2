@@ -1,0 +1,57 @@
+---
+name: add-migration
+description: Add a new EF Core entity to an existing resource and create a database migration
+---
+
+# Skill: Add Migration
+
+## Steps
+
+### 1. Domain entity — `src/{{ service_name }}.Domain/Entities/`
+Create or update the entity class:
+```csharp
+public class {Entity}
+{
+    public Guid Id { get; private set; } = Guid.NewGuid();
+    // add properties here
+    public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
+}
+```
+
+### 2. EF Core configuration — `src/{{ service_name }}.Persistence/Configurations/`
+Create `{Entity}Configuration.cs`:
+```csharp
+public class {Entity}Configuration : IEntityTypeConfiguration<{Entity}>
+{
+    public void Configure(EntityTypeBuilder<{Entity}> builder)
+    {
+        builder.HasKey(e => e.Id);
+        // add column constraints here
+    }
+}
+```
+
+### 3. Register DbSet — `src/{{ service_name }}.Persistence/AppDbContext.cs`
+```csharp
+public DbSet<{Entity}> {Entity}s => Set<{Entity}>();
+```
+
+### 4. Create the migration — run from repo root
+```bash
+dotnet ef migrations add Add{Entity} \
+  --project src/{{ service_name }}.Persistence \
+  --startup-project src/{{ service_name }}.Api
+```
+Verify the generated migration file in `Migrations/` looks correct before finishing.
+
+### 5. Verify
+```bash
+dotnet build
+```
+Exit code 0, no warnings.
+
+## Do not
+- Run `dotnet ef database update` — migrations apply automatically on startup via `db.Database.Migrate()`
+- Put business logic or computed columns in the migration file
+- Modify existing migration files
+- Add `[Column]` or other data annotations on entities — use `IEntityTypeConfiguration<T>` only

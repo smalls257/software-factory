@@ -1,0 +1,27 @@
+{
+  "content_hash": "0d6f3114d6dbd4aa393a790ee07ba4eb38ab91083c67828fd2dfbc12d455cd15",
+  "description": "GETs a URL and reports passed when it answers 2xx, failed when it does not answer or answers otherwise, and could_not_run when no usable URL was given. Use when a loop must confirm a deployed service is up. Do not use to wait for a service to come up (it checks once) or to run a build.",
+  "function_ref": "factory.catalog_nodes.check_health_url.NODE_IMPL.run",
+  "gate_policy": null,
+  "history": {
+    "1": "0d6f3114d6dbd4aa393a790ee07ba4eb38ab91083c67828fd2dfbc12d455cd15"
+  },
+  "name": "check_health_url",
+  "node_type": "action",
+  "operation_summary": "",
+  "reads": [],
+  "required_secrets": [],
+  "tags": [
+    "monitor"
+  ],
+  "title": "Check health URL",
+  "version": 1,
+  "writes": [
+    "healthy",
+    "latency_ms",
+    "check_outcome",
+    "check_report",
+    "gate_passed",
+    "error"
+  ]
+}

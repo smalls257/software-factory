@@ -1,0 +1,125 @@
+{
+  "description": "Build an image, deploy it with Docker Compose on a remote host over SSH, check health, and roll back on failure. Use when an app should run on a remote server you can reach over SSH. Do not use for this machine's Docker; use deploy_to_local_docker_with_rollback.",
+  "graph": {
+    "edges": [
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_null"
+        },
+        "source": "action:build_docker_image@2",
+        "target": "action:deploy_over_ssh@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "action:build_docker_image@2",
+        "target": "action:open_issue@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_null"
+        },
+        "source": "action:deploy_over_ssh@1",
+        "target": "action:check_health_url@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "action:deploy_over_ssh@1",
+        "target": "action:rollback_over_ssh@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "could_not_run"
+            },
+            {
+              "field": "error",
+              "op": "is_not_null"
+            }
+          ]
+        },
+        "source": "action:check_health_url@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "failed"
+            },
+            {
+              "field": "error",
+              "op": "is_not_null"
+            }
+          ]
+        },
+        "source": "action:check_health_url@1",
+        "target": "action:rollback_over_ssh@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "passed"
+            },
+            {
+              "field": "error",
+              "op": "is_null"
+            }
+          ]
+        },
+        "source": "action:check_health_url@1",
+        "target": "END"
+      },
+      {
+        "condition": {
+          "always": true
+        },
+        "source": "action:rollback_over_ssh@1",
+        "target": "action:open_issue@1"
+      },
+      {
+        "condition": {
+          "always": true
+        },
+        "source": "action:open_issue@1",
+        "target": "END"
+      },
+      {
+        "condition": {
+          "always": true
+        },
+        "source": "action:ask_for_help@1",
+        "target": "END"
+      }
+    ],
+    "entry_node": "action:build_docker_image@2",
+    "nodes": [
+      "action:build_docker_image@2",
+      "action:deploy_over_ssh@1",
+      "action:check_health_url@1",
+      "action:rollback_over_ssh@1",
+      "action:open_issue@1",
+      "action:ask_for_help@1"
+    ]
+  },
+  "name": "deploy_over_ssh_with_rollback",
+  "outputs": [],
+  "params": {},
+  "title": "Deploy over SSH with rollback",
+  "version": 1
+}

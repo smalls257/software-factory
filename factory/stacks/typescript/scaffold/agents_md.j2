@@ -1,0 +1,31 @@
+# AGENTS.md — {{ repo }}
+
+## Stack
+- Language: TypeScript (Node.js 22)
+- Framework: Next.js 15 (App Router)
+
+## Commands
+- Build: `npm run build`
+- Test: `npm test`
+- Type check: `npx tsc --noEmit`
+- Lint: `npm run lint`
+
+## Project structure
+```
+app/
+  api/         ← API route handlers (see app/api/AGENTS.md)
+  (routes)/    ← page components
+components/    ← shared React components (see components/AGENTS.md)
+lib/           ← utilities and service layer
+```
+
+## Rules
+1. Read the AGENTS.md in the directory you are working in before writing code
+2. Server components by default — `"use client"` only when interactivity is required
+3. Never modify test files unless the task explicitly says to write tests
+4. `npm run build` must exit 0 before you finish
+5. All props interfaces must be explicitly typed — no implicit `any`
+
+## Boundaries
+- Do not modify `.github/`, `Dockerfile`, or `docker-compose.yml`
+- Do not add npm packages without explicit instruction

@@ -1,0 +1,59 @@
+# SF-MODEL-R001 — One node-invocation runner.
+#
+# Violation prevented: Distributed Monolith (parallel-path form). The
+# egress_allowlist TypeError was a parameter dropped at the seam BETWEEN two
+# parallel dispatch paths — both endpoints were individually correct. Counting
+# and freezing CALL SITES (not adding logging around both runners, which would
+# be a Sensor answer to a Shield problem) forces convergence to one chokepoint,
+# so a signature change has exactly one seam to cross.
+#
+# Landing mode: blocking_now. MEASURED clean outside the excludes at landing.
+#
+# DELETE THIS FILE when SF-CORE-R001 Stage 2 (the import-linter contract
+# "only factory.composition.dispatch may import the runtime invoker") lands.
+# Two mechanisms enforcing one invariant will eventually disagree.
+rules:
+  - id: FACTORY-ONERUNNER-R001
+    pattern-either:
+      - pattern: run_standard_pipeline(...)
+      - pattern: from factory.blueprints._common import run_standard_pipeline
+      - pattern: from ._common import run_standard_pipeline
+    paths:
+      include:
+        - "factory/"
+      exclude:
+        - "factory/tests/"
+        - "factory/characterization/"
+    message: >-
+      SF-MODEL-R001 (FACTORY-ONERUNNER-R001): new call site of the legacy
+      in-process runner `run_standard_pipeline`. This runner is one of TWO
+      node-invocation paths Phase 3 converges into one; adding a caller widens
+      the seam that dropped `egress_allowlist`. Invoke nodes through the
+      composition core's single dispatch entry point instead. Do not add a bare
+      nosemgrep — add the path to this rule's exclude list and justify it in the
+      PR, so the exemption is diff-visible.
+    languages: [python]
+    severity: ERROR
+
+  - id: FACTORY-ONERUNNER-R002
+    pattern-either:
+      - pattern: execute_node(...)
+      - pattern: from factory.node_executor import execute_node
+    paths:
+      include:
+        - "factory/"
+      exclude:
+        - "factory/node_executor.py"
+        - "factory/cycle_runner.py"
+        - "factory/worker_loop.py"
+        - "factory/tests/"
+        - "factory/characterization/"
+    message: >-
+      SF-MODEL-R001 (FACTORY-ONERUNNER-R002): new call site of the Temporal
+      node-invocation activity `execute_node` outside the worker/workflow
+      registration. This is the second of the two runners Phase 3 converges.
+      Route node invocation through the composition core's single dispatch entry
+      point. A direct caller here recreates the parallel-path split whose seam
+      already cost this repo a production TypeError.
+    languages: [python]
+    severity: ERROR

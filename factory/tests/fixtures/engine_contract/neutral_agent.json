@@ -1,0 +1,36 @@
+{
+  "name": "coder_neutral",
+  "title": "Coder (neutral)",
+  "description": "Writes the production code change for a ticket in any stack.",
+  "version": 5,
+  "params": [
+    {"key": "workspace", "input_type": "string", "requirement": "required", "description": "Absolute path to the repository root"},
+    {"key": "task", "input_type": "string", "requirement": "required", "description": "The task or story to implement"}
+  ],
+  "prompt": {
+    "system": "You implement a task in {{ workspace }}. Call submit_coder_report when done.",
+    "task_template": "Implement: {{ task }}"
+  },
+  "skills": {"names": [], "tools": ["read", "grep", "find", "ls", "bash", "edit", "write"]},
+  "output_contract": {
+    "submit_tool": "submit_coder_report",
+    "output_file": ".pi-output/coder.json",
+    "description": "Submit the final implementation result.",
+    "schema": {
+      "type": "object",
+      "required": ["status", "summary", "files_changed"],
+      "properties": {
+        "status": {"type": "string", "enum": ["done", "cannot_proceed"]},
+        "summary": {"type": "string", "maxLength": 2000},
+        "files_changed": {"type": "array", "items": {"type": "string"}},
+        "blocker": {"type": ["string", "null"]}
+      }
+    }
+  },
+  "execution_environment": {
+    "readonly": ["tests/"],
+    "unix_user": "agent-coder",
+    "max_retries": 2,
+    "engines": ["pi", "cli"]
+  }
+}

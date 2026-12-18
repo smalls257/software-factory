@@ -1,0 +1,4 @@
+/* Palette rows: a long title must truncate, not wrap to several lines (SE-10). */
+.fc-palette__item { grid-template-columns: 74px minmax(0, 1fr) minmax(0, 0.8fr); }
+.fc-palette__title, .fc-palette__sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-palette__sub { text-align: right; }

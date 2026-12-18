@@ -1,0 +1,71 @@
+{
+  "description": "Read a ticket and the repository without changing anything, then ask a person to confirm the scope. Use when a new ticket needs its scope understood before any code is written. Do not use when the work is already scoped; use build_feature.",
+  "execution_mode": "observer",
+  "graph": {
+    "edges": [
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_null"
+        },
+        "source": "agent:ticket_triager@1",
+        "target": "gate:wait_for_approval@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "agent:ticket_triager@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "gate_passed",
+              "op": "eq",
+              "value": true
+            }
+          ]
+        },
+        "source": "gate:wait_for_approval@1",
+        "target": "END"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "gate:wait_for_approval@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "always": true
+        },
+        "source": "action:ask_for_help@1",
+        "target": "END"
+      }
+    ],
+    "entry_node": "agent:ticket_triager@1",
+    "nodes": [
+      "agent:ticket_triager@1",
+      "gate:wait_for_approval@1",
+      "action:ask_for_help@1"
+    ]
+  },
+  "name": "triage_ticket",
+  "outputs": [
+    "agent_report",
+    "gate_passed",
+    "error"
+  ],
+  "params": {},
+  "title": "Triage a ticket",
+  "version": 3
+}

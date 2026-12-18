@@ -1,0 +1,57 @@
+# {{ service_name }}.Api — AGENTS.md
+
+Api is the entry point. Controllers are thin: validate input, call one service,
+return a typed result. All business logic lives in Application.
+
+## Structure
+```
+src/{{ service_name }}.Api/
+  Controllers/   ← one controller per resource
+  Middleware/    ← exception handler, auth, correlation ID, etc.
+  Program.cs     ← DI wiring, middleware pipeline
+  appsettings.json
+  appsettings.Development.json
+```
+
+## Controller conventions
+```csharp
+[ApiController]
+[Route("api/[controller]")]
+public class OrdersController(IOrderService service) : ControllerBase
+{
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<OrderDto>> GetAsync(Guid id, CancellationToken ct)
+    {
+        var result = await service.GetAsync(id, ct);
+        return result.IsSuccess ? Ok(result.Value) : NotFound(result.Error);
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<OrderDto>> CreateAsync(
+        CreateOrderRequest request, CancellationToken ct)
+    {
+        var result = await service.CreateAsync(request, ct);
+        return result.IsSuccess
+            ? CreatedAtAction(nameof(GetAsync), new { id = result.Value!.Id }, result.Value)
+            : BadRequest(result.Error);
+    }
+}
+```
+
+## Program.cs registration pattern
+```csharp
+builder.Services.AddPersistence(builder.Configuration);   // from Persistence
+builder.Services.AddInfrastructure(builder.Configuration); // from Infrastructure
+builder.Services.AddScoped<IOrderService, OrderService>(); // Application services
+builder.Services.AddAuthentication(...).AddJwtBearer(...);
+builder.Services.AddAuthorization();
+builder.Services.AddControllers();
+```
+
+## Rules
+- Constructor-inject one service interface per controller — nothing else
+- Return `ActionResult<T>` — never raw objects
+- Every async action takes `CancellationToken ct` as the last parameter
+- Apply `[Authorize]` at class level; use `[AllowAnonymous]` per endpoint as needed
+- Never call repositories or `AppDbContext` from a controller
+- Never add business logic to Program.cs

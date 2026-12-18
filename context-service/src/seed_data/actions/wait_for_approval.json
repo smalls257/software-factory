@@ -1,0 +1,26 @@
+{
+  "content_hash": "62b3dce4d34d65c732dca2141c41322a157ea5935d041295898c6432bdb40589",
+  "description": "Pauses the run until a person approves or rejects the pull request, or it is merged on GitHub. Use when a pull request needs human review before it can merge. Do not use for pull requests that scored low risk (merge_pull_request handles those).",
+  "function_ref": "factory.nodes.wait_for_approval.wait_for_approval_node",
+  "gate_policy": "route_to_human",
+  "history": {
+    "1": "62b3dce4d34d65c732dca2141c41322a157ea5935d041295898c6432bdb40589"
+  },
+  "name": "wait_for_approval",
+  "node_type": "gate",
+  "operation_summary": "Polls Redis for a human approval signal with a configurable timeout. Passes when approved via dashboard or GitHub review.",
+  "reads": [],
+  "required_secrets": [],
+  "tags": [
+    "pipeline",
+    "standard"
+  ],
+  "title": "Wait for approval",
+  "version": 1,
+  "writes": [
+    "gate_passed",
+    "pr_merged",
+    "pr_merge_method",
+    "error"
+  ]
+}

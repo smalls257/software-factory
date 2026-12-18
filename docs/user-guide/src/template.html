@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Software Factory — Operator Playbook &amp; Architecture Handbook</title>
+  <style>
+{{INLINE_CSS}}
+  </style>
+</head>
+<body>
+  <!-- Sticky Editorial Masthead -->
+  <header class="topbar" role="banner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">SF</span>
+      <div class="brand-text">
+        <span class="brand-title">Software Factory</span>
+        <span class="brand-subtitle">Operator Handbook &amp; Architecture Reference</span>
+      </div>
+    </div>
+
+    <div class="search-wrap" role="search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input
+        id="guide-search"
+        class="search-input"
+        type="search"
+        placeholder="Filter guide sections &amp; workflows…"
+        aria-label="Filter guide sections and workflows"
+        autocomplete="off"
+      />
+      <div class="search-meta">
+        <span id="search-count" class="search-count" hidden>0 matches</span>
+        <button id="search-clear" class="search-clear" type="button" aria-label="Clear search" hidden>×</button>
+        <kbd title="Press / to focus search">/</kbd>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="font-scale-group" role="group" aria-label="Adjust handbook text size">
+        <button id="font-dec" class="btn-ghost" type="button" aria-label="Decrease text size" title="Decrease text size">A−</button>
+        <button id="font-reset" class="btn-ghost" type="button" aria-label="Reset text size" title="Reset text size">100%</button>
+        <button id="font-inc" class="btn-ghost" type="button" aria-label="Increase text size" title="Increase text size">A+</button>
+      </div>
+      <button id="theme-toggle" class="btn-ghost" type="button" aria-label="Toggle Light or Dark theme">
+        <span id="theme-toggle-label">☾ Dark</span>
+      </button>
+      <button id="print-guide" class="btn-ghost" type="button" aria-label="Print or Save Guide as PDF">
+        ⎙ Print / PDF
+      </button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <!-- Sticky Left Sidebar TOC -->
+    <aside class="sidebar" aria-label="Table of Contents">
+      <div class="toc-group" data-collapsed="false">
+        <button class="toc-group-btn" type="button" aria-expanded="true">
+          <span>Foundations</span>
+          <span class="toc-chevron" aria-hidden="true">▾</span>
+        </button>
+        <ul class="toc-list">
+          <li><a class="toc-link is-active" href="#overview"><span class="toc-num">00</span><span>Overview</span></a></li>
+          <li><a class="toc-link" href="#concepts"><span class="toc-num">··</span><span>How the Pieces Fit</span></a></li>
+          <li><a class="toc-link" href="#architecture"><span class="toc-num">01</span><span>Architecture &amp; Security</span></a></li>
+          <li><a class="toc-link" href="#quickstart"><span class="toc-num">02</span><span>Workstation Setup</span></a></li>
+        </ul>
+      </div>
+
+      <div class="toc-group" data-collapsed="false">
+        <button class="toc-group-btn" type="button" aria-expanded="true">
+          <span>3. Operator Playbooks</span>
+          <span class="toc-chevron" aria-hidden="true">▾</span>
+        </button>
+        <ul class="toc-list">
+{{PLAYBOOKS_TOC}}
+        </ul>
+      </div>
+
+      <div class="toc-group" data-collapsed="false">
+        <button class="toc-group-btn" type="button" aria-expanded="true">
+          <span>Reference</span>
+          <span class="toc-chevron" aria-hidden="true">▾</span>
+        </button>
+        <ul class="toc-list">
+          <li><a class="toc-link" href="#shortcuts-faq"><span class="toc-num">04</span><span>Shortcuts &amp; FAQ</span></a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <!-- Main Editorial Content -->
+    <main class="content" id="main-content">
+      <div id="search-empty" class="search-empty" role="status">
+        <h3>No matching sections or playbooks</h3>
+        <p>Nothing matched "<strong id="search-empty-query"></strong>". Press <kbd>Esc</kbd> in the search bar to reset all playbooks and sections.</p>
+      </div>
+
+      <!-- Hero & Overview -->
+      <section id="overview" class="guide-section" data-searchable>
+        <div class="hero">
+          <div class="eyebrow">Software Factory · Operator Handbook</div>
+          <h1>The Agent-Harness Engineering Workbench</h1>
+          <p class="hero-lead">
+            Software Factory lets engineering teams define how agents work on their repositories:
+            guardrails in <code>AGENTS.md</code>, compiled context packs, typed <code>@loop</code> definitions,
+            immutable content-addressed Pins, and OpenTelemetry traces of each run. Interactive agent work runs
+            through the command-line agent on your workstation, and the workbench does not store its login.
+            Target-repository secrets stay in GitHub when you use Codespaces mode.
+          </p>
+
+          <div class="jump-grid">
+            <a class="jump-card" href="#architecture">
+              <span class="jump-card-kicker">Section 01</span>
+              <span class="jump-card-title">System Architecture &amp; Security</span>
+            </a>
+            <a class="jump-card" href="#quickstart">
+              <span class="jump-card-kicker">Section 02</span>
+              <span class="jump-card-title">Workstation Setup</span>
+            </a>
+            <a class="jump-card" href="#playbook-01">
+              <span class="jump-card-kicker">Section 03</span>
+              <span class="jump-card-title">Step-by-Step Playbooks</span>
+            </a>
+            <a class="jump-card" href="#shortcuts-faq">
+              <span class="jump-card-kicker">Section 04</span>
+              <span class="jump-card-title">Shortcuts &amp; FAQ</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- How the pieces fit together: generated concept map (source of truth for the arrows is docs/glossary.md) -->
+      <section id="concepts" class="guide-section" data-searchable>
+        <div class="section-header">
+          <div class="section-kicker">Concepts · How the pieces fit together</div>
+          <h2>Loops, Nodes, Agents, Tasks and Runs</h2>
+          <p>The left side is what you design once in Studio and the Org Registry. The right side is what happens each time work is requested. A task names an exact loop version; when its run starts, that version is frozen into a pin, so editing the loop later never changes a run already in flight.</p>
+        </div>
+        <figure class="concept-map-card">
+<svg class="concept-map" viewBox="0 0 1000 690" role="img" aria-labelledby="cm-title cm-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="cm-title">How projects, tasks, loops, nodes, agents, runs, pins, cycles and steps relate</title>
+<desc id="cm-desc">A project, a person using Submit Run, or a trigger firing creates a task. The task names an exact loop version. A loop is published as immutable loop versions; each is a graph of nodes, and a node is an agent node (which runs an agent), an action node (which runs a catalog node) or a loop node (which runs another loop version). Each task has one or more runs; a run cuts a pin, a frozen copy of the loop version, as it starts; the pin runs as one or more cycles; each cycle records one step per node it executes.</desc>
+<defs><marker id="cm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cm-arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+<rect class="cm-panel" x="25" y="140" width="430" height="520" rx="14"/>
+<rect class="cm-panel" x="545" y="140" width="430" height="520" rx="14"/>
+<text class="cm-panel-label" x="40" y="655">DESIGN · STUDIO &amp; REGISTRY</text>
+<text class="cm-panel-label" x="560" y="655">EACH PIECE OF WORK</text>
+<path class="cm-line" d="M 240 92 L 240 160" marker-end="url(#cm-arrow)"/>
+<rect class="cm-chip" x="198.3" y="117" width="83.4" height="18" rx="9"/>
+<text class="cm-chip-text" x="240" y="130" text-anchor="middle">default loop</text>
+<path class="cm-line" d="M 655 92 L 655 160" marker-end="url(#cm-arrow)"/>
+<rect class="cm-chip" x="628.8" y="117" width="52.4" height="18" rx="9"/>
+<text class="cm-chip-text" x="655" y="130" text-anchor="middle">creates</text>
+<path class="cm-line" d="M 865 92 L 865 160" marker-end="url(#cm-arrow)"/>
+<rect class="cm-chip" x="801.6" y="117" width="126.8" height="18" rx="9"/>
+<text class="cm-chip-text" x="865" y="130" text-anchor="middle">each firing creates</text>
+<path class="cm-line" d="M 240 222 L 240 255" marker-end="url(#cm-arrow)"/>
+<rect class="cm-chip" x="198.3" y="229" width="83.4" height="18" rx="9"/>
+<text class="cm-chip-text" x="240" y="242" text-anchor="middle">published as</text>
+<path class="cm-line" d="M 240 317 L 240 350" marker-end="url(#cm-arrow)"/>
+<rect class="cm-chip" x="204.5" y="324" width="71.0" height="18" rx="9"/>
+<text class="cm-chip-text" x="240" y="337" text-anchor="middle">a graph of</text>
+<path class="cm-line" d="M 102 412 L 102 455" marker-end="url(#cm-arrow)"/>
+<path class="cm-line" d="M 239 412 L 239 455" marker-end="url(#cm-arrow)"/>
+<rect class="cm-chip" x="191.1" y="424" width="95.8" height="18" rx="9"/>
+<text class="cm-chip-text" x="239" y="437" text-anchor="middle">each is one of</text>
+<path class="cm-line" d="M 377 412 L 377 455" marker-end="url(#cm-arrow)"/>
+<path class="cm-line" d="M 102 525 L 102 565" marker-end="url(#cm-arrow)"/>
+<rect class="cm-chip" x="85.1" y="536" width="33.8" height="18" rx="9"/>
+<text class="cm-chip-text" x="102" y="549" text-anchor="middle">runs</text>
+<path class="cm-line" d="M 239 525 L 239 565" marker-end="url(#cm-arrow)"/>
+<rect class="cm-chip" x="222.1" y="536" width="33.8" height="18" rx="9"/>
+<text class="cm-chip-text" x="239" y="549" text-anchor="middle">runs</text>
+<path class="cm-line cm-line--dashed" d="M 440 490 L 458 490 L 458 310 L 440 310" marker-end="url(#cm-arrow)"/>
+<path class="cm-line" d="M 760 222 L 760 255" marker-end="url(#cm-arrow)"/>
+<rect class="cm-chip" x="721.4" y="229" width="77.2" height="18" rx="9"/>
+<text class="cm-chip-text" x="760" y="242" text-anchor="middle">one or more</text>
+<path class="cm-line" d="M 760 317 L 760 350" marker-end="url(#cm-arrow)"/>
+<rect class="cm-chip" x="705.9" y="324" width="108.2" height="18" rx="9"/>
+<text class="cm-chip-text" x="760" y="337" text-anchor="middle">cut as it starts</text>
+<path class="cm-line" d="M 760 412 L 760 455" marker-end="url(#cm-arrow)"/>
+<rect class="cm-chip" x="721.4" y="424" width="77.2" height="18" rx="9"/>
+<text class="cm-chip-text" x="760" y="437" text-anchor="middle">one or more</text>
+<path class="cm-line" d="M 760 525 L 760 565" marker-end="url(#cm-arrow)"/>
+<rect class="cm-chip" x="705.9" y="536" width="108.2" height="18" rx="9"/>
+<text class="cm-chip-text" x="760" y="549" text-anchor="middle">one per node run</text>
+<path class="cm-line" d="M 560 191 L 500 191 L 500 266 L 440 266" marker-end="url(#cm-arrow)"/>
+<rect class="cm-chip" x="480.0" y="219" width="40.0" height="18" rx="9"/>
+<text class="cm-chip-text" x="500" y="232" text-anchor="middle">names</text>
+<path class="cm-line" d="M 560 381 L 520 381 L 520 290 L 440 290" marker-end="url(#cm-arrow)"/>
+<rect class="cm-chip" x="493.8" y="327" width="52.4" height="18" rx="9"/>
+<text class="cm-chip-text" x="520" y="340" text-anchor="middle">freezes</text>
+<path class="cm-line" d="M 560 604 L 490 604 L 490 381 L 440 381" marker-end="url(#cm-arrow)"/>
+<rect class="cm-chip" x="460.7" y="491" width="58.6" height="18" rx="9"/>
+<text class="cm-chip-text" x="490" y="504" text-anchor="middle">executes</text>
+<rect class="cm-box cm-box--plain" x="40" y="30" width="400" height="62" rx="10"/>
+<text class="cm-title" x="240.0" y="54" text-anchor="middle">Project</text>
+<text class="cm-sub" x="240.0" y="72" text-anchor="middle">repositories · default loop · settings · its tasks and triggers</text>
+<rect class="cm-box cm-box--plain" x="560" y="30" width="190" height="62" rx="10"/>
+<text class="cm-title" x="655.0" y="54" text-anchor="middle">Submit Run</text>
+<text class="cm-sub" x="655.0" y="72" text-anchor="middle">a person describes the work</text>
+<rect class="cm-box cm-box--plain" x="770" y="30" width="190" height="62" rx="10"/>
+<text class="cm-title" x="865.0" y="54" text-anchor="middle">Trigger</text>
+<text class="cm-sub" x="865.0" y="72" text-anchor="middle">event → loop@version + repo</text>
+<rect class="cm-box cm-box--design" x="40" y="160" width="400" height="62" rx="10"/>
+<text class="cm-title" x="240.0" y="184" text-anchor="middle">Loop</text>
+<text class="cm-sub" x="240.0" y="202" text-anchor="middle">a named delivery pipeline you design in Studio</text>
+<rect class="cm-box cm-box--design" x="40" y="255" width="400" height="62" rx="10"/>
+<text class="cm-title" x="240.0" y="279" text-anchor="middle">Loop version</text>
+<text class="cm-sub" x="240.0" y="297" text-anchor="middle">name@version · published once, never changes</text>
+<rect class="cm-box cm-box--design" x="40" y="350" width="400" height="62" rx="10"/>
+<text class="cm-title" x="240.0" y="374" text-anchor="middle">Node</text>
+<text class="cm-sub" x="240.0" y="392" text-anchor="middle">one step in the graph, joined to others by edges</text>
+<rect class="cm-box cm-box--design" x="40" y="455" width="125" height="70" rx="10"/>
+<text class="cm-title" x="102.5" y="479" text-anchor="middle">Agent node</text>
+<text class="cm-sub" x="102.5" y="497" text-anchor="middle">an AI agent</text>
+<text class="cm-sub" x="102.5" y="512" text-anchor="middle">does the work</text>
+<rect class="cm-box cm-box--design" x="177" y="455" width="125" height="70" rx="10"/>
+<text class="cm-title" x="239.5" y="479" text-anchor="middle">Action node</text>
+<text class="cm-sub" x="239.5" y="497" text-anchor="middle">fixed code: checks,</text>
+<text class="cm-sub" x="239.5" y="512" text-anchor="middle">PR, merge</text>
+<rect class="cm-box cm-box--design" x="315" y="455" width="125" height="70" rx="10"/>
+<text class="cm-title" x="377.5" y="479" text-anchor="middle">Loop node</text>
+<text class="cm-sub" x="377.5" y="497" text-anchor="middle">runs another</text>
+<text class="cm-sub" x="377.5" y="512" text-anchor="middle">published loop</text>
+<rect class="cm-box cm-box--design" x="40" y="565" width="125" height="78" rx="10"/>
+<text class="cm-title" x="102.5" y="589" text-anchor="middle">Agent</text>
+<text class="cm-sub" x="102.5" y="607" text-anchor="middle">prompt · model</text>
+<text class="cm-sub" x="102.5" y="622" text-anchor="middle">provider · skills</text>
+<text class="cm-sub" x="102.5" y="637" text-anchor="middle">tools</text>
+<rect class="cm-box cm-box--design" x="177" y="565" width="125" height="78" rx="10"/>
+<text class="cm-title" x="239.5" y="589" text-anchor="middle">Catalog node</text>
+<text class="cm-sub" x="239.5" y="607" text-anchor="middle">the action’s code</text>
+<text class="cm-sub" x="239.5" y="622" text-anchor="middle">in Git</text>
+<rect class="cm-box cm-box--run" x="560" y="160" width="400" height="62" rx="10"/>
+<text class="cm-title" x="760.0" y="184" text-anchor="middle">Task</text>
+<text class="cm-sub" x="760.0" y="202" text-anchor="middle">the work: description, repository, loop@version</text>
+<rect class="cm-box cm-box--run" x="560" y="255" width="400" height="62" rx="10"/>
+<text class="cm-title" x="760.0" y="279" text-anchor="middle">Run</text>
+<text class="cm-sub" x="760.0" y="297" text-anchor="middle">one attempt at the task (a requeue is another run)</text>
+<rect class="cm-box cm-box--run" x="560" y="350" width="400" height="62" rx="10"/>
+<text class="cm-title" x="760.0" y="374" text-anchor="middle">Pin</text>
+<text class="cm-sub" x="760.0" y="392" text-anchor="middle">frozen copy of the loop version and everything it uses</text>
+<rect class="cm-box cm-box--run" x="560" y="455" width="400" height="70" rx="10"/>
+<text class="cm-title" x="760.0" y="479" text-anchor="middle">Cycle</text>
+<text class="cm-sub" x="760.0" y="497" text-anchor="middle">one pass through the pinned graph,</text>
+<text class="cm-sub" x="760.0" y="512" text-anchor="middle">held by a worker inside the run’s sandbox</text>
+<rect class="cm-box cm-box--run" x="560" y="565" width="400" height="78" rx="10"/>
+<text class="cm-title" x="760.0" y="589" text-anchor="middle">Step</text>
+<text class="cm-sub" x="760.0" y="607" text-anchor="middle">one node as it ran: status, logs, output, commit</text>
+<text class="cm-sub" x="760.0" y="622" text-anchor="middle">listed under a run’s Execution Steps</text>
+<text class="cm-legend" x="500" y="676" text-anchor="middle">Dashed: a loop node runs another loop version</text>
+</svg>
+          <figcaption>Read top to bottom. Arrows crossing from right to left show which design piece each run-time piece uses.</figcaption>
+        </figure>
+        <dl class="concept-defs">
+          <div><dt>Loop</dt><dd>A delivery pipeline: steps joined by arrows, some with conditions such as "tests passed". Edited as a draft; publishing saves a new numbered version.</dd></div>
+          <div><dt>Node</dt><dd>One step in a loop. An agent node hands the step to an AI agent; an action node runs fixed code from the catalog; a loop node runs a whole other loop.</dd></div>
+          <div><dt>Agent</dt><dd>A reusable worker definition: its prompt, the model and provider it uses, its skills and the tools it may call. Many loops can use the same agent.</dd></div>
+          <div><dt>Task</dt><dd>A piece of requested work for one repository. It comes from Submit Run, from a trigger, or from an issue the factory picks up (GitHub or Jira).</dd></div>
+          <div><dt>Run</dt><dd>One attempt at a task. Requeueing a task makes another run; the Sessions workspace lists runs.</dd></div>
+          <div><dt>Pin</dt><dd>The frozen recipe a run executes: the loop version plus the exact agent, catalog and provider versions it uses. Shown as the Loop Recipe card on a run.</dd></div>
+          <div><dt>Cycle and step</dt><dd>A cycle is one pass through the pinned graph (most runs have one). Each node that executes leaves a step with its status, logs and output.</dd></div>
+        </dl>
+      </section>
+
+      <!-- Section 1: System Architecture & Security Model -->
+      <section id="architecture" class="guide-section" data-searchable>
+        <div class="section-header">
+          <div class="section-kicker">Section 01 · System Topology &amp; Trust Boundaries</div>
+          <h2>System Architecture &amp; Security Model</h2>
+          <p>Four planes run together on a single developer workstation: the web UI, the control plane, the context and registry plane, and the execution plane. Each runs as its own service and talks to the others over defined interfaces.</p>
+        </div>
+
+        <div class="arch-diagram-card" aria-label="Software Factory Four-Plane System Architecture Diagram">
+          <div class="arch-board">
+            <div class="arch-zone">
+              <div class="arch-zone-head">
+                <span class="arch-zone-tag">ZONE 1 · DEVELOPER WORKSTATION</span>
+                <span class="arch-zone-sub">No model-provider API keys stored in the workbench</span>
+              </div>
+              <div class="arch-node arch-node--accent">
+                <div class="arch-node-title">web UI (<code>:3000</code>)</div>
+                <div class="arch-node-role">React + TypeScript + Vite · <code>nginx:alpine</code></div>
+                <ul class="arch-node-list">
+                  <li>Operator workspaces: Sessions, Studio, Project &amp; Intake, Org Registry and Settings (Light &amp; Dark themes)</li>
+                  <li>Real-time SignalR run streams &amp; WebSocket terminal</li>
+                  <li>Visual <code>@xyflow/react</code> DAG &amp; Macro lifecycle authoring</li>
+                </ul>
+              </div>
+              <div class="arch-node arch-node--ok">
+                <div class="arch-node-title">Host Command-Line Agent Runner (<code>127.0.0.1:8099</code>)</div>
+                <div class="arch-node-role">Host bridge script under <code>scripts/</code> · starts the agent installed on your workstation</div>
+                <ul class="arch-node-list">
+                  <li class="arch-ok"><strong>Runs the command-line agent as a child process on the host; it does not read the agent's login tokens</strong></li>
+                  <li>Removes stray model-provider API key environment variables</li>
+                  <li>Rewrites container MCP URLs automatically</li>
+                  <li>Powers Studio Chat, Copilot &amp; WebSocket PTY</li>
+                </ul>
+              </div>
+              <div class="arch-node arch-node--warn">
+                <div class="arch-node-title">Langfuse Observability (<code>:3002</code>)</div>
+                <div class="arch-node-role arch-warn">Off by default</div>
+                <ul class="arch-node-list">
+                  <li>Opt-in locally via <code>./scripts/studio-up.sh --with-langfuse</code></li>
+                  <li>Toggled in Settings without restarting the worker</li>
+                  <li>Or point at a shared HTTPS Langfuse URL</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="arch-zone">
+              <div class="arch-zone-head">
+                <span class="arch-zone-tag">ZONE 2 · CONTROL, CONTEXT &amp; WORKER PLANES</span>
+                <span class="arch-zone-sub">Run with Docker Compose</span>
+              </div>
+              <div class="arch-node">
+                <div class="arch-node-title">Control Plane · Orchestrator + Scheduler (<code>:5085</code>)</div>
+                <div class="arch-node-role">.NET 9 · SignalR Hub + Redis Streams Event Bus</div>
+                <ul class="arch-node-list">
+                  <li>Task &amp; Run lifecycle · Multi-repo Project scope</li>
+                  <li>Jira Sub-task JQL intake · Automation Triggers (<code>before_start</code>)</li>
+                  <li>GitHub App tokens, <code>AGENTS.md</code> PRs &amp; 7-day Fleet Pulse</li>
+                </ul>
+              </div>
+              <div class="arch-node">
+                <div class="arch-node-title">Context &amp; Registry Plane (<code>:8090</code>)</div>
+                <div class="arch-node-role">Python FastAPI · Content-Addressed Catalog &amp; Memory</div>
+                <ul class="arch-node-list">
+                  <li>Loops, Agents, Git Action/Gate Nodes &amp; <code>FactoryState</code></li>
+                  <li><code>?dry_run=true</code> Pin closure check · Git Artifact Sync</li>
+                  <li>Live JSON-RPC MCP discovery · Memory Curator</li>
+                  <li>Compiler: Qdrant + PostgreSQL + FalkorDB graph</li>
+                </ul>
+              </div>
+              <div class="arch-node arch-node--accent">
+                <div class="arch-node-title">Execution Plane · <code>factory-worker</code> (Python)</div>
+                <div class="arch-node-role">Outbound HTTPS cycle runner · Sandbox port</div>
+                <ul class="arch-node-list">
+                  <li>Polls &amp; checkpoints cycle steps over outbound HTTPS</li>
+                  <li>Picks up Langfuse OTel config changes without a restart</li>
+                  <li>Dispatches to GitHub Codespaces or Docker Sandboxes</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="arch-zone">
+              <div class="arch-zone-head">
+                <span class="arch-zone-tag arch-ok">ZONE 3 · TARGET-REPO SANDBOXES</span>
+                <span class="arch-zone-sub">Target-repo secrets are not copied into Software Factory</span>
+              </div>
+              <div class="arch-node arch-node--ok">
+                <div class="arch-node-title">Mode A · GitHub Codespaces</div>
+                <div class="arch-node-role arch-ok"><strong>Secrets stay in GitHub</strong></div>
+                <ul class="arch-node-list">
+                  <li>Per-run <code>gh codespace create</code> under developer's GitHub identity</li>
+                  <li>The command-line agent backend runs inside a <code>bash -lc</code> login shell in the Codespace</li>
+                  <li>Python stdlib <code>role_submit_mcp.py</code> with no extra dependencies</li>
+                  <li class="arch-ok"><strong>Repo Codespaces secrets and the agent's sign-in stay inside GitHub</strong></li>
+                  <li class="arch-warn">OTel reverse tunnel: <code>gh codespace ssh -R 3000:langfuse:3000</code> (no inbound port on the laptop)</li>
+                </ul>
+              </div>
+              <div class="arch-node">
+                <div class="arch-node-title">Mode B · Isolated Docker Sandbox</div>
+                <div class="arch-node-role">Local Container + Domain Egress Proxy</div>
+                <ul class="arch-node-list">
+                  <li>Ephemeral per-run sandbox container on worker host</li>
+                  <li>Domain-allowlisted <code>egress-proxy</code> sidecar</li>
+                  <li>Semgrep static-analysis runtime gate</li>
+                  <li>Same sandbox dispatcher contract as Mode A</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="plane-grid">
+          <div class="plane-card">
+            <div class="plane-card-head">
+              <h4>Frontend Workbench SPA</h4>
+              <span class="port-badge">:3000 · nginx:alpine</span>
+            </div>
+            <p>React + TypeScript + Vite single-page application that provides the five operator workspaces (Sessions, Studio, Project &amp; Intake, Org Registry, and Settings), real-time SignalR status feeds, and interactive WebSocket terminals.</p>
+          </div>
+          <div class="plane-card">
+            <div class="plane-card-head">
+              <h4>Control Plane (.NET 9)</h4>
+              <span class="port-badge">:5085 · SignalR + Redis</span>
+            </div>
+            <p><code>orchestrator</code> + <code>orchestrator-scheduler</code> own Task and Run lifecycle, multi-repo Project scope, Jira JQL intake, GitHub App installation token minting, <code>AGENTS.md</code> &amp; artifact PRs, Automation Triggers (<code>before_start</code> approvals), 7-day analytics, and WebSocket PTY relay.</p>
+          </div>
+          <div class="plane-card">
+            <div class="plane-card-head">
+              <h4>Context &amp; Registry Plane</h4>
+              <span class="port-badge">:8090 · FastAPI</span>
+            </div>
+            <p>Content-addressed Loops, Agents, typed Git Action/Gate Nodes, <code>FactoryState</code> contracts, a <code>?dry_run=true</code> Pin closure resolver, Git Artifact Sync + live JSON-RPC MCP tool discovery, Multi-Signal Context Compiler (Qdrant + PostgreSQL + FalkorDB), and Memory Curator.</p>
+          </div>
+          <div class="plane-card">
+            <div class="plane-card-head">
+              <h4>Execution Plane &amp; Host Agent Bridge</h4>
+              <span class="port-badge">127.0.0.1:8099 + Codespaces</span>
+            </div>
+            <p><code>factory-worker</code> executes cycle steps over outbound HTTPS. Interactive Copilot &amp; Terminal PTY route via <code>127.0.0.1:8099</code> to the command-line agent on your workstation. Autonomous runs launch per-run GitHub Codespaces (<code>gh codespace create</code>) or isolated Docker sandboxes, with Langfuse OTel tracing when enabled.</p>
+          </div>
+        </div>
+
+        <h3>Security &amp; Credential Isolation</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Security Boundary</th>
+                <th>How It Works</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Interactive agent sign-in (Copilot &amp; PTY)</strong></td>
+                <td>The host bridge script binds to loopback <code>127.0.0.1:8099</code> and starts the command-line agent installed on your workstation as a child process. It does not read, extract, or transmit that agent's login token, and it removes stray model-provider API key environment variables.</td>
+              </tr>
+              <tr>
+                <td><strong>Autonomous target-repo secrets &amp; sign-in</strong></td>
+                <td>In <code>Codespaces</code> mode, <code>factory-worker</code> provisions a per-run GitHub Codespace on the target repo under the user's GitHub identity and runs the command-line agent in a <code>bash -lc</code> login shell with stdlib <code>role_submit_mcp.py</code>. The repository's Codespaces secrets stay in GitHub.</td>
+              </tr>
+              <tr>
+                <td><strong>Swappable GitHub Auth &amp; PR Path Allowlisting</strong></td>
+                <td>Operators can switch between a <strong>User Personal Access Token (PAT / <code>gh auth token</code>)</strong> and a <strong>GitHub App installation</strong> in <code>Settings &rarr; GitHub &amp; Tracker Writeback</code> without a restart. Artifact and guardrail publishers write only to allowlisted repository paths (<code>AGENTS.md</code>, <code>**/AGENTS.md</code>, <code>loops/*.py</code>, catalog schemas) and open reviewable pull requests rather than pushing directly to default branches.</td>
+              </tr>
+              <tr>
+                <td><strong>Remote Codespace OTel Transport</strong></td>
+                <td>When local Langfuse (<code>:3002</code>) is on, <code>factory-worker</code> opens a <code>gh codespace ssh -R 3000:langfuse:3000</code> reverse tunnel per run, so the developer's machine does not need to accept inbound connections. With a shared HTTPS Langfuse endpoint, spans are exported directly.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 2: Workstation Setup & Daily Operations -->
+      <section id="quickstart" class="guide-section" data-searchable>
+        <div class="section-header">
+          <div class="section-kicker">Section 02 · Onboarding &amp; Daily CLI Reference</div>
+          <h2>Workstation Setup &amp; Daily Operations</h2>
+          <p>Bring up the Software Factory workbench and the host bridge with one command. Langfuse is off unless you ask for it.</p>
+        </div>
+
+        <h3>1. Workstation Prerequisites</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Prerequisite</th>
+                <th>Verification Command</th>
+                <th>Purpose</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Docker Desktop (Compose v2)</strong></td>
+                <td><code>docker compose version</code></td>
+                <td>Runs the web UI, Orchestrator (.NET 9), Context-Service, Factory-Worker, Postgres, Redis, Qdrant, and FalkorDB.</td>
+              </tr>
+              <tr>
+                <td><strong>Command-line agent, signed in</strong></td>
+                <td><code>claude --version</code> (the host's agent CLI, already signed in)</td>
+                <td>Powers Studio Chat, Workbench Copilot, and live Terminal PTY via <code>127.0.0.1:8099</code>, using the agent's own sign-in instead of an API key in the workbench.</td>
+              </tr>
+              <tr>
+                <td><strong>GitHub CLI with Codespace Scope</strong></td>
+                <td><code>gh auth login -s codespace &amp;&amp; gh auth status</code></td>
+                <td>Enables <code>factory-worker</code> to provision per-run GitHub Codespaces and OTel SSH reverse tunnels under your GitHub identity.</td>
+              </tr>
+              <tr>
+                <td><strong>Repository <code>.env</code> Configuration</strong></td>
+                <td><code>cp .env.example .env</code></td>
+                <td>Sets local host checkout paths (<code>HOST_FACTORY_DIR</code>, <code>HOST_HOME</code>) and GitHub auth (either your personal <code>GITHUB_TOKEN</code> / auto-detected <code>gh auth token</code>, or optional GitHub App IDs — swappable live in <code>Settings</code>).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>2. Launch, Dev-Reload &amp; Teardown Commands</h3>
+
+        <p><strong>Default launch (Langfuse off, no observability containers started):</strong></p>
+        <div class="cli-block">
+          <div class="cli-header">
+            <span class="cli-label">zsh · repo root (recommended daily startup)</span>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre><code>./scripts/studio-up.sh</code></pre>
+        </div>
+
+        <p><strong>Launch WITH local self-hosted Langfuse OTel UI on <code>http://localhost:3002</code>:</strong></p>
+        <div class="cli-block">
+          <div class="cli-header">
+            <span class="cli-label">zsh · repo root (opt-in local OTel tracing stack)</span>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre><code>./scripts/studio-up.sh --with-langfuse</code></pre>
+        </div>
+
+        <p><strong>Python dev bind-mount reload (restarts the worker against your working tree instead of rebuilding the image):</strong></p>
+        <div class="cli-block">
+          <div class="cli-header">
+            <span class="cli-label">zsh · repo root (factory-worker live working-tree iteration)</span>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre><code>docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d factory-worker
+docker compose -f docker-compose.yml -f docker-compose.dev.yml restart factory-worker</code></pre>
+        </div>
+
+        <p><strong>Shutdown (stop the host bridge &amp; Docker Compose services):</strong></p>
+        <div class="cli-block">
+          <div class="cli-header">
+            <span class="cli-label">zsh · repo root (stop host bridge + compose profiles)</span>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre><code>./scripts/studio-up.sh --stop
+docker compose --profile observability down</code></pre>
+        </div>
+
+        <h3>3. Local Service &amp; Port Map</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Endpoint</th>
+                <th>Service</th>
+                <th>Stack &amp; Operator Role</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>http://localhost:3000</code></td>
+                <td><strong>Software Factory web UI</strong></td>
+                <td>React + TypeScript + Vite SPA on <code>nginx:alpine</code> (primary operator entry point; reverse-proxies APIs &amp; SignalR).</td>
+              </tr>
+              <tr>
+                <td><code>http://127.0.0.1:8099</code></td>
+                <td><strong>Host Command-Line Agent Runner</strong></td>
+                <td>Loopback Python runner that starts the command-line agent installed on your workstation for Studio Chat, Copilot &amp; PTY Terminal. It does not read or extract the agent's login tokens.</td>
+              </tr>
+              <tr>
+                <td><code>http://localhost:3002</code></td>
+                <td><strong>Langfuse UI (Opt-In)</strong></td>
+                <td>Self-hosted OpenTelemetry trace &amp; token explorer when started with <code>--with-langfuse</code> (OFF by default).</td>
+              </tr>
+              <tr>
+                <td><code>http://localhost:5085</code></td>
+                <td><strong>Orchestrator API</strong></td>
+                <td>.NET 9 Control Plane REST API, SignalR real-time hub (<code>/hubs/*</code>), task/run requeue (<code>POST /api/tasks/{id}/requeue</code>), and triggers.</td>
+              </tr>
+              <tr>
+                <td><code>http://localhost:8090</code></td>
+                <td><strong>Context Service API</strong></td>
+                <td>FastAPI Registry, Pin Closure Resolver, Git Artifact Sync, JSON-RPC MCP Discovery, and Multi-Signal Context Compiler.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 3: Operator Playbooks -->
+      <section id="playbooks" class="guide-section" data-searchable>
+        <div class="section-header">
+          <div class="section-kicker">Section 03 · Operator Playbooks</div>
+          <h2>Step-by-Step Operator Playbooks</h2>
+          <p>Click any screenshot below (or its <strong>Inspect full size</strong> button) to open it in the lightbox; use <kbd>←</kbd> <kbd>→</kbd> to step across screenshots and <kbd>Esc</kbd> to close.</p>
+        </div>
+
+{{PLAYBOOKS_HTML}}
+      </section>
+
+      <!-- Section 4: Keyboard Shortcuts & Troubleshooting FAQ -->
+      <section id="shortcuts-faq" class="guide-section" data-searchable>
+        <div class="section-header">
+          <div class="section-kicker">Section 04 · Operator Reference</div>
+          <h2>Keyboard Shortcuts &amp; FAQ</h2>
+          <p>Keyboard shortcuts and answers to common setup questions.</p>
+        </div>
+
+        <h3>1. Keyboard Shortcuts</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Shortcut</th>
+                <th>Surface</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd></td>
+                <td>Software Factory (Global)</td>
+                <td>Open the instant multi-entity Command Palette across Projects, Sessions, Loops, Agents, and Triggers.</td>
+              </tr>
+              <tr>
+                <td><kbd>⌘J</kbd> / <kbd>Ctrl+J</kbd></td>
+                <td>Software Factory (Global)</td>
+                <td>Toggle the right-hand Assistant (Workbench Copilot) &amp; interactive WebSocket PTY Terminal drawer.</td>
+              </tr>
+              <tr>
+                <td><kbd>Esc</kbd></td>
+                <td>Software Factory &amp; This Handbook</td>
+                <td>Close active modal, drawer, Command Palette, or full-screen screenshot Lightbox; clear active search input.</td>
+              </tr>
+              <tr>
+                <td><kbd>/</kbd></td>
+                <td>This Interactive Handbook</td>
+                <td>Focus the top instant section &amp; playbook filter bar from anywhere on the page.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>2. Practical Engineering &amp; Security FAQ</h3>
+        <div class="faq-grid">
+          <div class="faq-item">
+            <h4>Do I need a model-provider API key to use Software Factory?</h4>
+            <p>Not for interactive use on your workstation. Studio Chat, the Workbench Copilot and the terminal run through a host bridge script on <code>127.0.0.1:8099</code>, which starts the command-line agent already installed and signed in on your machine. Software Factory does not read or store that agent's login. In Codespaces runs, the agent runs inside a per-run GitHub Codespace under your GitHub identity, using whatever sign-in that Codespace has.</p>
+          </div>
+          <div class="faq-item">
+            <h4>Where do target-repository secrets (database URLs, cloud tokens, test credentials) live?</h4>
+            <p>On the target repository, as GitHub Codespaces and Actions secrets. In Codespaces mode, <code>factory-worker</code> creates the Codespace on the target repository with <code>gh codespace create</code>, so GitHub injects the repository and organization secrets into that Codespace itself. Software Factory does not copy them.</p>
+          </div>
+          <div class="faq-item">
+            <h4>Do I need to run Langfuse?</h4>
+            <p>No. <code>./scripts/studio-up.sh</code> without <code>--with-langfuse</code> starts no observability containers. When you want OpenTelemetry step and token traces, launch with <code>--with-langfuse</code> or point <code>Settings -&gt; Observability</code> at a shared team Langfuse URL. <code>factory-worker</code> picks up the change without a container restart.</p>
+          </div>
+          <div class="faq-item">
+            <h4>How do remote GitHub Codespaces send OTel spans to a local Langfuse?</h4>
+            <p>When Langfuse is on and points at a local endpoint, <code>factory-worker</code> opens an SSH reverse tunnel into the per-run Codespace (<code>gh codespace ssh -R 3000:langfuse:3000</code>). Processes in the Codespace export spans to their own loopback port, and the tunnel carries them to your local Langfuse container. No inbound port needs to be opened on your machine.</p>
+          </div>
+        </div>
+      </section>
+
+
+
+    </main>
+  </div>
+
+  <!-- Accessible Click-to-Zoom Lightbox -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="lightbox-title">
+    <div class="lightbox-inner">
+      <div class="lightbox-bar">
+        <div class="lightbox-title-wrap">
+          <span id="lightbox-badge" class="fig-badge">FIG 01</span>
+          <span id="lightbox-title" class="lightbox-title">Screenshot Preview</span>
+        </div>
+        <div class="lightbox-controls">
+          <button id="lightbox-zoom" class="btn-ghost" type="button" aria-label="Toggle 1.7x zoom">🔍 Zoom 1.7×</button>
+          <button id="lightbox-prev" class="btn-ghost" type="button" aria-label="Previous screenshot">← Prev</button>
+          <button id="lightbox-next" class="btn-ghost" type="button" aria-label="Next screenshot">Next →</button>
+          <button id="lightbox-close" class="btn-ghost" type="button" aria-label="Close zoom preview">✕ Close (Esc)</button>
+        </div>
+      </div>
+      <div class="lightbox-stage">
+        <img id="lightbox-img" class="lightbox-img" src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=" alt="" />
+      </div>
+      <div class="lightbox-footer">
+        <span id="lightbox-caption"></span>
+        <span>Tip: Use <kbd>←</kbd> <kbd>→</kbd> to browse figures or <kbd>Esc</kbd> to close</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+{{INLINE_JS}}
+  </script>
+</body>
+</html>

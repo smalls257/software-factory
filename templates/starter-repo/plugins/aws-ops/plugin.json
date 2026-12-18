@@ -1,0 +1,17 @@
+{
+  "name": "aws-ops",
+  "version": "1.0.0",
+  "description": "Turnkey AWS operations artifact bundle: health observer loop, incident triage skill, prompt template, and read-only MCP config.",
+  "skills": [
+    "prod-triage"
+  ],
+  "prompts": [
+    "aws-incident-triage"
+  ],
+  "loops": [
+    "health_check"
+  ],
+  "mcpServers": [
+    "aws-ops"
+  ]
+}

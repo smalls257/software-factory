@@ -1,0 +1,45 @@
+{
+  "type": "object",
+  "required": [
+    "status",
+    "summary",
+    "files_changed",
+    "tests_added"
+  ],
+  "properties": {
+    "status": {
+      "description": "done: tests written and passing. blocked: prerequisite missing (e.g. missing interface).",
+      "anyOf": [
+        {
+          "const": "done",
+          "type": "string"
+        },
+        {
+          "const": "blocked",
+          "type": "string"
+        }
+      ]
+    },
+    "summary": {
+      "maxLength": 2000,
+      "description": "2–4 sentence summary of what tests were written, or why the agent was blocked.",
+      "type": "string"
+    },
+    "files_changed": {
+      "description": "Paths of test files created or modified, relative to the repository root.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "tests_added": {
+      "minimum": 0,
+      "description": "Count of test methods added. Zero when status is blocked.",
+      "type": "integer"
+    },
+    "blocker": {
+      "description": "Non-null only when status is blocked. Describes what prerequisite is missing.",
+      "type": "string"
+    }
+  }
+}

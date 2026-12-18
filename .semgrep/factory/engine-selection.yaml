@@ -1,0 +1,87 @@
+# SF-ENGINE-R001..R004 — engine identity, toolchain paths and vendor names stay out of worker code.
+#
+# Violation prevented: Distributed Monolith. Adding an engine used to mean editing every module that
+# had learned the old engines' names, paths and selection switches. The runtime-engine design
+# (docs/design/runtime-engine-choice.md, S14) keeps each of those in exactly one place:
+#   - which engine a node runs on is read only in factory/engines/selection.py (R001);
+#   - where an engine's toolchain lives comes from the sandbox's EngineToolchain, never a literal (R002);
+#   - which vendor's binary an engine runs is registry data (provider rows) and build arguments, never
+#     a name in worker code or in the sandbox images (R003, R004).
+#
+# Landing mode: blocking_now. MEASURED clean on the tree at landing, tests included.
+#
+# Wire-protocol vocabulary is not engine identity, so R003/R004 carve out exactly three things: an
+# UPPER_SNAKE environment-variable name (the variables an engine reads are its protocol, and the
+# registry's env_vars supply them), the literal api id `openai-completions` that pi's models.json
+# requires, and the CLI engine's plugin manifest path `.claude-plugin/plugin.json`, a file format.
+# Anything else naming a vendor (module, class, function, provider id, comment) fires.
+rules:
+  - id: FACTORY-ENGINE-R001
+    languages: [python]
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: $ENV.get("FACTORY_ENGINE", ...)
+          - pattern: $ENV["FACTORY_ENGINE"]
+          - pattern: $NODE.get("resolved_engine", ...)
+          - pattern: $NODE["resolved_engine"]
+          - pattern: $ENV.get(ENGINE_STAMP_KEY, ...)
+          - pattern: $ENV[ENGINE_STAMP_KEY]
+          - pattern: os.getenv("FACTORY_ENGINE", ...)
+      # Writing the stamp (a pin cut, a test building a node) is not reading engine identity.
+      - pattern-not-inside: $TARGET["resolved_engine"] = ...
+    paths:
+      include:
+        - "factory/"
+      exclude:
+        - "factory/engines/selection.py"
+    message: >-
+      SF-ENGINE-R001: engine identity (the FACTORY_ENGINE node-env stamp or the pin's resolved_engine)
+      is read only in factory/engines/selection.py. Ask selection.py (engine_for_node, engine_of_env,
+      env_selects_cli, engine_of_closure_node) instead of reading the stamp: a second reader is a second
+      place that must learn about every new engine and every bad-stamp case.
+
+  - id: FACTORY-ENGINE-R002
+    languages: [python]
+    severity: ERROR
+    patterns:
+      - pattern: "..."
+      - pattern-regex: (/home/agent|/usr/local/lib/node_modules|/npm/lib/node_modules|pi-mcp-adapter)
+    paths:
+      include:
+        - "factory/"
+      exclude:
+        - "factory/docker/"
+    message: >-
+      SF-ENGINE-R002: absolute toolchain path literal outside factory/docker/. Where an engine's home,
+      MCP adapter and artifact root live is declared by the sandbox image's manifest and reaches the
+      worker as an EngineToolchain (state["engine_toolchains"], factory/engines/node_launch.run_toolchain).
+      A literal here is a path that is right for one image and silently wrong for the next.
+
+  - id: FACTORY-ENGINE-R003
+    languages: [python]
+    severity: ERROR
+    pattern-regex: \b(?![A-Z0-9_]+\b)(?!claude-plugin/plugin\.json)(?!openai-completions\b)\w*(?i:claude|anthropic|openai|gemini)\w*
+    paths:
+      include:
+        - "factory/"
+      exclude:
+        - "factory/docker/"
+    message: >-
+      SF-ENGINE-R003: engine vendor name in worker code. Engine ids are `pi` and `cli`; which vendor's
+      binary the `cli` engine runs is registry data (the provider row's engines.cli.bin) and a build
+      argument, not a name in Python. Rename the symbol, id or text to the neutral engine name. An
+      UPPER_SNAKE environment-variable name is allowed (see the header of this file).
+
+  - id: FACTORY-ENGINE-R004
+    languages: [generic]
+    severity: ERROR
+    pattern-regex: (?i)(claude|anthropic|openai|gemini)
+    paths:
+      include:
+        - "factory/docker/Dockerfile*"
+        - "factory/docker/engines.json"
+    message: >-
+      SF-ENGINE-R004: engine vendor name in a Dockerfile or the toolchain manifest. Manifests use the
+      neutral engine ids only, and an engine's package is a build argument (CLI_ENGINE_PACKAGE) whose
+      value lives in docker-compose.yml, so adding a vendor is a deployment edit, not an image edit.

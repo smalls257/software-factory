@@ -1,0 +1,45 @@
+# Sanctioned source copies: one line per pair that MUST share the same
+# canonical-JSON encoding discipline, written as
+# `<path>::<symbol> == <path>::<symbol>`.
+#
+# expires: 2027-02-28
+# owner: composition-core
+# reason: context-service's Docker build context EXCLUDES factory/, so
+# loop_repository cannot import canonical_json from factory/composition — the
+# copy is the documented design (slice 3, task A3). This manifest is where that
+# decision lives, instead of two docstrings that rot independently.
+#
+# WHAT IS GUARANTEED: the pair's `json.dumps(...)` keyword arguments —
+# sort_keys, separators, ensure_ascii — are identical. That is the only claim
+# the enforcing test (scripts/tests/test_mirrored_sources_identical.py) checks.
+#
+# WHAT IS NOT GUARANTEED, BY DESIGN: the functions are NOT behaviourally
+# identical end-to-end. factory/composition/agent_derivation.py::canonical_json
+# has, since it was introduced (f1aa4aec), filtered `_NON_CONTENT_KEYS` out of
+# the incoming definition before serializing — logic specific to agent
+# definitions. loop_repository.py::canonical_json was added later (ae1bd578,
+# "share canonicalization") as a generic canonicalizer with no such filtering;
+# its callers do their own field selection before calling it. Run
+# `git log --oneline -1 f1aa4aec ae1bd578` to verify both commits directly.
+# Comparing whole function bodies for equality is therefore the WRONG check —
+# it fails on this asymmetry, not on drift — which is why the test compares
+# only the dumps() kwargs above.
+#
+# RESIDUAL GAP: neither this test nor the behavioural agreement tests
+# (test_loop_repository.py::test_canonical_content_hash_agrees_with_slice_2s_canonical_json,
+# test_pin_repository.py::test_canonical_json_agrees_across_the_three_call_sites)
+# would catch a change to input pre-processing BEFORE the dumps() call — e.g.
+# stringifying values or adding recursive normalization on one side only —
+# unless it also changed the kwargs or happened to be exercised by the
+# behavioural tests' fixed inputs. Known and accepted for now; if pre-dumps
+# processing grows on either side, this manifest and its test need to grow
+# with it rather than staying silent about the new surface.
+#
+# Violation prevented: Silent Fallback. Two canonicalizations that quietly
+# disagree would make a Pin's content_hash stop meaning identity — the one defect
+# the composition core cannot afford. A behavioural agreement test exists too;
+# this one catches divergence in a branch no sample input exercises, and fires on
+# every PR regardless of which side changed.
+#
+# THIS LIST MAY ONLY SHRINK. Adding a line means adding a copy — justify it here.
+factory/composition/agent_derivation.py::canonical_json == context-service/src/implementations/loop_repository.py::canonical_json

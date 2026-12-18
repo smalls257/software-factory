@@ -1,0 +1,33 @@
+# SF-SEAM-R002 — shim and seam modules capped at CC <= 5 and <= 60 lines.
+#
+# expires: 2027-01-31
+# owner: composition-core maintainers — Phase 3 (seam)
+# reason: The cap has no files to cap until the Phase 3 composition seam exists. Rather than sit vacuous, scripts/gates/check_seam_caps.py ARMS ITSELF: it fails if factory/composition/ exists while this list is still empty, so the seam cannot be born uncapped.
+# note: this list previously also expected a Phase 1 "alias shim" entry. Phase 0.3
+# retired that alias by DELETING the shim and repointing its three callers to
+# dotnet_builder directly — no seam-owned routing module was created, so
+# there is nothing here for this gate to cap.
+#
+# Violation prevented: God Method in larval form, growing inside the router.
+# Every strangler-fig post-mortem names the same failure — "the temporary routing
+# layer accumulated logic until nobody dared delete it". That name dictates a
+# SIZE gate on specific named files rather than a style rule, because
+# ACCUMULATION is the failure and no single construct expresses it. It also
+# dictates a cap STRICTER than the house CCN 15: these files' entire job is
+# translation, so anything a reader would call "logic" is already too much.
+#
+# CAPS: cyclomatic complexity <= 5 per function, <= 60 lines per file.
+# lizard's -L caps FUNCTION length, not FILE length, so the module cap is a
+# separate line-count check — see check_seam_caps.py.
+#
+# ADD A FILE HERE IN THE SAME PR THAT CREATES IT. A gate listing files that do
+# not exist is the inverse red-from-birth failure — green-because-vacuous — and
+# this repo has five measured instances of that already
+# (scripts/gates/vacuous_packs.txt). The checker therefore fails on any listed
+# path that is missing, as well as on an unarmed-but-should-be-armed list.
+#
+# EXPECTED CONTENTS, once it exists:
+#   factory/composition/seam.py          (Phase 3 — the one module allowed to
+#                                         speak both vocabularies)
+
+factory/composition/seam.py

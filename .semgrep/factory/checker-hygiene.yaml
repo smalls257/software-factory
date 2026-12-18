@@ -1,0 +1,40 @@
+# SF-GUARD-R001 (static half) — checkers and tests are root-anchored, never cwd.
+#
+# Violation prevented: Silent Fallback. A tree-scanning guard that resolves its
+# scan root from the current working directory reports SUCCESS when run from a
+# directory containing nothing. This repo has already shipped exactly that: a
+# guard test that was both cwd-vacuous AND grepped for a string it itself
+# contained — it could not fail in two independent ways at once.
+#
+# The name dictates the shape of the fix. You cannot LINT your way to a working
+# sensor, so this static rule is only the cheap half: it removes the specific
+# construct that produced the vacuous scan. The half that actually proves a guard
+# works is scripts/tests/test_guardrail_rules_fire.py, which plants a violation
+# and asserts a nonzero exit — the only proof a sensor works is watching it fire.
+#
+# LANDING MODE: blocking_now. MEASURED 0 occurrences across the covered paths.
+#
+# SCOPE LIMITATION, STATED RATHER THAN HIDDEN: this rule covers scripts/ only.
+# It does NOT cover factory/tests/ or context-service/tests/, because semgrep's
+# DEFAULT `.semgrepignore` skips test paths — an `include: factory/tests/` here
+# would scan zero files and pass forever, which is the green-because-vacuous
+# failure this very rule exists to prevent.
+rules:
+  - id: FACTORY-CHECKER-R001
+    pattern-either:
+      - pattern: os.getcwd()
+      - pattern: Path.cwd()
+      - pattern: pathlib.Path.cwd()
+    paths:
+      include:
+        - "scripts/"
+    message: >-
+      SF-GUARD-R001: a test or checker resolves paths from the current working
+      directory. Run it from anywhere else and it scans an empty set, finds
+      nothing, and reports success — a guard that cannot fail. Anchor to the repo
+      root instead: accept an explicit `--root`, defaulting to
+      `git rev-parse --show-toplevel`, or derive from `Path(__file__)`. Any new
+      checker must also ship a companion test that plants a violation and asserts
+      a nonzero exit; see scripts/tests/test_guardrail_rules_fire.py.
+    languages: [python]
+    severity: ERROR

@@ -1,0 +1,11 @@
+rules:
+  - id: FACTORY-SANDBOX-R001-no-inline-node-exec
+    pattern-either:
+      - pattern: loop.run_in_executor(None, $FN, ...)
+    paths:
+      include:
+        - "factory/catalog_nodes/"
+        - "factory/nodes/"
+    message: "FACTORY-SANDBOX-R001: User node functions execute in sandbox subprocess via factory.sandbox.runtime, not in-process."
+    languages: [python]
+    severity: ERROR

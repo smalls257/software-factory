@@ -1,0 +1,14 @@
+{
+  "name": "factory-extensions",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "vitest": "^3.0.0",
+    "@sinclair/typebox": "0.34.48"
+  }
+}

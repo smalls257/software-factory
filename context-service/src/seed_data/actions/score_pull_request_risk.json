@@ -1,0 +1,26 @@
+{
+  "content_hash": "a76ffdd2ced71dc0459909bb9e158c56f18b6fe9260fe3ed84c0c50cd807d8b5",
+  "description": "Scores how risky a pull request is from the lines changed, file types and diff patterns, then routes it to auto-merge or human review. Use when a pull request is open and the loop must choose between merging and asking a person. Do not use to merge it (merge_pull_request does that) or to wait for a person (wait_for_approval does that).",
+  "function_ref": "factory.nodes.score_pull_request_risk.score_pull_request_risk_node",
+  "gate_policy": null,
+  "history": {
+    "1": "a76ffdd2ced71dc0459909bb9e158c56f18b6fe9260fe3ed84c0c50cd807d8b5"
+  },
+  "name": "score_pull_request_risk",
+  "node_type": "evaluator",
+  "operation_summary": "Scores the PR risk from 0.0-1.0 based on lines changed, file types, and diff patterns. Routes to merge_pull_request (trivial) or wait_for_approval (needs review).",
+  "reads": [],
+  "required_secrets": [],
+  "tags": [
+    "pipeline",
+    "standard"
+  ],
+  "title": "Score pull request risk",
+  "version": 1,
+  "writes": [
+    "pr_classification",
+    "pr_risk_score",
+    "pr_risk_reasons",
+    "lines_changed"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "aws-ops": {
+      "transport": "stdio",
+      "description": "Read-only AWS diagnostics MCP server for ECS, CloudWatch Logs, and ALB health triage",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-aws-readonly"],
+      "env": {
+        "AWS_REGION": "${AWS_REGION}",
+        "AWS_ROLE_ARN": "secret://aws_readonly_role_arn"
+      }
+    }
+  }
+}

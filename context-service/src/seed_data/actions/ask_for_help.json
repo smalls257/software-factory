@@ -1,0 +1,26 @@
+{
+  "content_hash": "e60f55ff905d05438e813359856510d09a70b79688b31bcf39bbd98d6b3ad6c6",
+  "description": "Creates a human-visible attention item in the orchestrator and leaves the run failed so it is never reported as completed. Use when a loop cannot continue without a person (a check could not run, work needs a decision). Do not use to report a normal success or to open a tracked issue (open_issue does that).",
+  "function_ref": "factory.catalog_nodes.ask_for_help.NODE_IMPL.run",
+  "gate_policy": null,
+  "history": {
+    "1": "e60f55ff905d05438e813359856510d09a70b79688b31bcf39bbd98d6b3ad6c6"
+  },
+  "name": "ask_for_help",
+  "node_type": "action",
+  "operation_summary": "",
+  "reads": [
+    "error"
+  ],
+  "required_secrets": [],
+  "tags": [
+    "people"
+  ],
+  "title": "Ask for help",
+  "version": 1,
+  "writes": [
+    "attention_id",
+    "attention_raised",
+    "error"
+  ]
+}

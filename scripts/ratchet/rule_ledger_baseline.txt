@@ -1,0 +1,6 @@
+# SF-LEDGER-R001 baseline — the count of DECLARED rule IDs with no
+# mechanical enforcer. Regenerate with:
+#     python scripts/check_rule_ledger.py --update
+# This number may only FALL. Every new prose rule must ship with an
+# enforcer, or the gap grows and this gate fails.
+161

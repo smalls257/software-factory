@@ -1,0 +1,24 @@
+# Shield + Buffer — forbid Temporalio imports/usages across the orchestrator.
+#
+# Violation prevented: Distributed Monolith. Temporal was removed in favor of
+# Postgres ACID cycle leases; re-introducing Temporalio rebuilds the split-brain
+# state machine across Postgres and an external workflow engine.
+rules:
+  - id: ORCH-NO-TEMPORAL-R001
+    pattern-either:
+      - pattern: using Temporalio;
+      - pattern: using Temporalio.$NS;
+      - pattern: Temporalio.$NS.$TYPE $VAR;
+      - pattern: Temporalio.$NS.$TYPE.$MEMBER(...)
+      - pattern: new Temporalio.$NS.$TYPE(...)
+      - pattern: Temporalio.$TYPE.$MEMBER(...)
+      - pattern: new Temporalio.$TYPE(...)
+    paths:
+      include:
+        - "**/orchestrator/src/"
+    message: >-
+      ORCH-NO-TEMPORAL-R001: Temporalio is banned from orchestrator sources.
+      Execution is owned by the Postgres cycle-lease walker
+      (ICycleLeaseRepository / WorkerCyclesController).
+    languages: [csharp]
+    severity: ERROR

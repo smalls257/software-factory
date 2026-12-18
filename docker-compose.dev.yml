@@ -1,0 +1,32 @@
+# Dev overlay: run the Python services from the working tree instead of baked
+# image layers, so a source edit costs a container restart (~20s) rather than an
+# image rebuild (~3-5 min).
+#
+# Opt in explicitly — this file is NOT named docker-compose.override.yml on
+# purpose. Compose auto-loads that name, which would silently change what code
+# every container runs and make "did I rebuild?" unanswerable. Being explicit
+# keeps the deployed-vs-working-tree distinction visible:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d factory-worker
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml restart factory-worker
+#
+# Scope and limits:
+#   * Mounts only the source directories. infra/ stays baked —
+#     infra/egress-proxy/tinyproxy.conf.template lives there, and a broad mount
+#     over /opt/factory_pkg would shadow it and break every repo-backed run
+#     (the failure commit 3059b3b4 fixed).
+#   * sdk/ is pip-installed into the image, not read off PYTHONPATH. Editing
+#     sdk/ still requires a rebuild.
+#   * The orchestrator and scheduler are compiled C#. They always need a
+#     rebuild; they are deliberately absent here.
+#   * Python is not hot-reloaded — restart the service to pick up an edit.
+
+services:
+  factory-worker:
+    volumes:
+      - ./factory:/opt/factory_pkg/factory:ro
+
+  context-service:
+    volumes:
+      - ./context-service/src:/app/src:ro
+      - ./context-service/migrations:/app/migrations:ro

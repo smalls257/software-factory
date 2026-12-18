@@ -1,0 +1,74 @@
+/* Studio-only styles. Loaded after calmStudio.css, so these win ties at equal specificity. */
+
+/* Versioned list rows (agents, nodes, palette): one row per name, never wrapping. */
+.versioned-row { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; padding: 3px 4px 3px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); min-width: 0; }
+.versioned-row:hover { background: var(--surface-subtle); border-color: var(--border-strong); }
+.versioned-row.active { border-color: var(--accent); background: var(--accent-soft); }
+.versioned-row-main { flex: 1 1 auto; min-width: 0; padding: 4px 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.versioned-row-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.versioned-row-version-fixed { flex: 0 0 auto; color: var(--muted); font-size: 11.5px; }
+.versioned-row-badge { flex: 0 1 auto; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
+
+/* Rails and palettes never scroll sideways; long names truncate with a tooltip. */
+.studio-list-rail, .studio-palette { overflow-x: hidden; }
+.studio-palette .palette-chip { align-items: center; }
+.studio-palette .palette-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+.studio-palette .palette-chip .pill, .studio-list-rail .palette-heading { white-space: nowrap; }
+.studio-rail-create { width: 100%; margin-bottom: 12px; }
+.studio-rail-search { margin-bottom: 12px; }
+
+/* Auto-growing editors. */
+.grow-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+.grow-head .field-label { margin: 0; }
+.grow-textarea { width: 100%; min-height: 120px; max-height: 70vh; resize: vertical; box-sizing: border-box; }
+.field-hint { margin-top: 4px; font-size: 11.5px; color: var(--muted); }
+
+/* Agent form. */
+.agent-identity-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); }
+.agent-identity-grid .select { text-overflow: ellipsis; }
+.agent-card { padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-subtle); }
+.agent-card-title { margin: 0 0 10px; font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.agent-accept-toggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+/* Catalog node form. */
+.catalog-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.catalog-field-picks { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.chip-list-box { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; padding: 5px 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.chip-list-chip { display: inline-flex; align-items: center; gap: 4px; }
+.chip-list-remove { border: 0; background: none; color: inherit; cursor: pointer; font-size: 13px; line-height: 1; padding: 0 2px; }
+.chip-list-input { flex: 1 1 120px; min-width: 100px; border: 0; outline: 0; background: none; color: var(--ink); font-size: 12px; }
+
+/* Loop canvas: edge labels, legend, tools. */
+.dag-edge-label { position: absolute; max-width: 220px; padding: 1px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); color: var(--ink); font: 11px var(--font-mono); pointer-events: all; z-index: 1; }
+.dag-edge-label:hover, .dag-edge-label.selected { max-width: 360px; z-index: 5; }
+.dag-edge-label.tone-error { border-color: #dc2626; color: #b91c1c; }
+.dag-edge-label.tone-conditional { border-color: #d97706; }
+.dag-edge-label.selected { border-color: var(--accent); }
+.dag-canvas-tools { position: absolute; top: 10px; right: 10px; z-index: 6; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.dag-legend { margin: 0; padding: 8px 10px; list-style: none; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 11.5px; color: var(--muted); }
+.dag-legend li { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.dag-legend-swatch { width: 18px; height: 3px; border-radius: 2px; flex: 0 0 auto; }
+
+/* Inspector. */
+.param-slot-button { flex: 0 0 auto; font-size: 11px; white-space: nowrap; }
+.param-add-row { display: flex; gap: 6px; margin-bottom: 12px; }
+.param-bind-button { flex: 0 0 auto; white-space: nowrap; }
+.stack-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.stack-fields .select { min-width: 0; width: 100%; }
+
+/* Lifecycle ribbon scales with the canvas, but a card never shrinks below a readable width: at 120px
+   the stage name next to its pill broke one letter per line, so cards wrap to a new row instead. */
+.macro-ribbon { flex-wrap: wrap; align-items: stretch; }
+.macro-stage-wrap { flex: 1 1 220px; align-items: stretch; min-width: 220px; }
+.macro-stage-title { overflow-wrap: break-word; word-break: normal; }
+.macro-stage-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+.macro-stage-wrap .macro-stage-card { flex: 1 1 auto; width: auto; min-width: 0; }
+
+/* Plain, non-clickable status text. */
+.studio-static-note { font-size: 12px; color: var(--muted); }
+.dag-node-failure { margin-top: 5px; padding-top: 4px; border-top: 1px dashed var(--border); font: 10.5px var(--font-mono); color: #b91c1c; max-width: 200px; overflow-wrap: anywhere; }
+.dag-legend-toggle { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.dag-legend-toggle > summary { list-style: none; cursor: pointer; }
+.dag-legend-toggle > summary::-webkit-details-marker { display: none; }
+.studio-overlay-drawer { position: absolute; top: 0; right: 0; bottom: 0; z-index: 20; display: flex; box-shadow: -8px 0 24px rgba(0, 0, 0, .12); background: var(--surface); }
+.studio-overlay-drawer > .resizable-drawer { height: 100%; max-width: none; }

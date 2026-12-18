@@ -1,0 +1,671 @@
+[
+  {
+    "id": "playbook-01",
+    "number": "Playbook 01",
+    "tocLabel": "Triage Sessions & Fleet Pulse",
+    "workspace": "Workspace · Sessions (/sessions)",
+    "title": "Triage the Sessions Screen and Read the Fleet Pulse Details",
+    "summary": "Start each shift on Sessions. Runs are grouped by what needs a person first, and the Fleet Pulse summarizes the last seven days, with a per-agent table one click away.",
+    "keywords": "sessions fleet pulse details needs your decision triage groups history info tip collapse rail",
+    "steps": [
+      "Open Software Factory at http://localhost:3000/sessions, or choose Sessions in the left sidebar. The « button beside the product name collapses the sidebar when you want more room.",
+      "Read the Needs Your Decision group first. Each row shows a short title, the linked repository issue (for example repo#4), how long ago it started, how long it ran, and a short run id. The small ⓘ beside the heading explains what lands here.",
+      "Glance at the Fleet Pulse strip for runs today, the 7-day success rate, average duration, retries and queue depth. Click Details to open a table with one row per loop agent: Invocations, Autonomous / Manual / Unknown, Steps Completed and Steps Failed.",
+      "Use the filter chips (All, Needs Me, Active, Failed, Queued, Observers, Completed), the text filter, and the history controls (search, Status, Loop, page size) to find an older run. Click Details on any row to open it."
+    ],
+    "whyItMatters": "A list sorted by time buries the runs that are waiting on you. Grouping by decision keeps blocked work visible, and the per-agent table shows which step keeps failing before the same failure repeats.",
+    "figures": [
+      {
+        "figNum": "FIG 01",
+        "file": "01-sessions-needs-your-decision.png",
+        "url": "http://localhost:3000/sessions",
+        "title": "Sessions: Needs Your Decision, Fleet Pulse and Run History",
+        "caption": "Each Needs Your Decision row shows a short title, the linked repository issue, its age, how long it ran and a short run id. The small i beside the group heading explains what lands here.",
+        "callouts": [
+          "Short title, linked repo#issue",
+          "Age and duration",
+          "Short run id",
+          "ⓘ info tip"
+        ]
+      },
+      {
+        "figNum": "FIG 02",
+        "file": "01b-fleet-pulse-details.png",
+        "url": "http://localhost:3000/sessions",
+        "title": "Fleet Pulse Details: One Row per Loop Agent",
+        "caption": "The Details table lists each loop agent with its Invocations, how many were Autonomous, Manual or Unknown, and its Steps Completed and Steps Failed.",
+        "callouts": [
+          "Invocations",
+          "Autonomous / Manual / Unknown",
+          "Steps Completed (↑ better)",
+          "Steps Failed (↓ better)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "playbook-02",
+    "number": "Playbook 02",
+    "tocLabel": "Read a Run: Steps, Recipe, Cycles",
+    "workspace": "Workspace · Sessions -> Run drawer",
+    "title": "Open a Run and Read Its Steps, Loop Recipe and Cycles",
+    "summary": "The run drawer is the post-mortem screen. It shows what ran, which version of the loop ran it, and how each cycle ended.",
+    "keywords": "run drawer execution steps loop recipe compare recipe execution cycles parent child runs recovery",
+    "steps": [
+      "Click Details on any session row. The drawer shows the status, title, repository and loop, the run id and pin id (each with a Copy button), and the recovery buttons such as Continue Saved Work, Start Over from Main and Replay with Tweaks.",
+      "Read Execution Steps top to bottom. Each step lists its cycle, duration, model and token count when an agent ran, its outcome, an Open Trace link and Output & Metadata.",
+      "Check the Loop Recipe card. It names the loop, its version and its node count, and Open in Studio jumps to that loop. It replaces the older Pinned Closure panel.",
+      "Pick another run under Compare Recipe With Another Run to see whether the recipe changed, which parameters changed and which node versions moved. That separates a code problem from a pipeline change.",
+      "Read Execution Cycles for each cycle's outcome and open State JSON to see the state at the end of the cycle. When a loop started child loops, a Parent and Child Runs list appears below; click a run in it to open it."
+    ],
+    "whyItMatters": "A failure is either in the work or in the recipe that ran it. Comparing recipes between two runs answers that in one click, before anyone starts guessing.",
+    "figures": [
+      {
+        "figNum": "FIG 03",
+        "file": "02-run-drawer-steps.png",
+        "url": "http://localhost:3000/sessions",
+        "title": "Run Drawer: Header, Recovery Actions and Execution Steps",
+        "caption": "Opening a run shows its status, repository and loop, the recovery buttons, and Execution Steps with per-step duration, outcome and an Open Trace link.",
+        "callouts": [
+          "Recovery buttons",
+          "Execution Steps",
+          "Open Trace",
+          "Output & Metadata"
+        ]
+      },
+      {
+        "figNum": "FIG 04",
+        "file": "02b-run-drawer-loop-recipe.png",
+        "url": "http://localhost:3000/sessions",
+        "title": "Run Drawer: Loop Recipe, Recipe Comparison and Execution Cycles",
+        "caption": "The Loop Recipe card names the loop, its version and node count, and opens it in Studio. Compare Recipe With Another Run shows what differs between two runs; Execution Cycles lists each cycle with its State JSON.",
+        "callouts": [
+          "Loop Recipe card",
+          "Open in Studio",
+          "Compare Recipe With Another Run",
+          "Execution Cycles"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "playbook-03",
+    "number": "Playbook 03",
+    "tocLabel": "Run Logs & Traces",
+    "workspace": "Workspace · Sessions -> Run drawer logs",
+    "title": "Search Run Logs, Pop Them Out and Follow a Trace",
+    "summary": "A finished run keeps its worker output as Run Log History; a running one streams Live Run Logs. Both can be filtered, searched and enlarged.",
+    "keywords": "run log history live run logs filter cycle step stream search highlight pop out json trace langfuse",
+    "steps": [
+      "Scroll the drawer to Run Log History (finished runs) or Live Run Logs (running runs).",
+      "Narrow the output with the Step and Stream filters (a Cycle filter appears when a run has more than one cycle). Stream separates agent, tool and system lines, and each kind has its own color.",
+      "Type in the search box to highlight every match in the log.",
+      "Click Pop out to read the log in a large window with search, previous and next match, and Copy. Esc closes it. JSON panes elsewhere in the app have the same Pop out button.",
+      "Click Open Trace on a step to open the tracing UI (Langfuse, port 3002 locally) and see the prompts, tool calls and timings for that step. Sign in there first."
+    ],
+    "whyItMatters": "Worker output is the first thing you read after a failure. Filters and search turn a wall of text into the three lines that matter, and the tracing link goes one level deeper when the log is not enough.",
+    "figures": [
+      {
+        "figNum": "FIG 05",
+        "file": "02c-run-log-history.png",
+        "url": "http://localhost:3000/sessions",
+        "title": "Run Log History with Cycle, Step and Stream Filters",
+        "caption": "A finished run shows Run Log History (a running one shows Live Run Logs). Filter by Cycle, Step or Stream, search to highlight matches, and read agent, tool and system lines in different colors.",
+        "callouts": [
+          "Cycle / Step / Stream filters",
+          "Search that highlights",
+          "Colored lines",
+          "Pop out"
+        ]
+      },
+      {
+        "figNum": "FIG 06",
+        "file": "02d-run-log-popout.png",
+        "url": "http://localhost:3000/sessions",
+        "title": "Pop Out: Run Logs at Full Size",
+        "caption": "Pop out opens the logs in a large window with search, previous and next match, and Copy. JSON panes elsewhere in the app have the same Pop out button.",
+        "callouts": [
+          "Search (Enter = next)",
+          "Previous / next match",
+          "Copy",
+          "Close (Esc)"
+        ]
+      },
+      {
+        "figNum": "FIG 07",
+        "file": "21-langfuse-sign-in.png",
+        "url": "http://localhost:3002/auth/sign-in",
+        "title": "Tracing UI (Langfuse) Sign-In",
+        "caption": "Open Trace links lead to the tracing UI on port 3002. Sign in there to read prompts, tool calls and timings for a step.",
+        "callouts": [
+          "Port 3002",
+          "Open Trace target",
+          "Sign-in required"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "playbook-04",
+    "number": "Playbook 04",
+    "tocLabel": "Submit a Run",
+    "workspace": "Workspace · Sessions -> + New Session",
+    "title": "Submit a Run from an Issue",
+    "summary": "The Submit Run window starts a run for a project. Picking an issue fills in the title and description for you.",
+    "keywords": "submit run new session modal issue picker github jira loop version sandbox mode params",
+    "steps": [
+      "Click + New Session. The window is wide so the description is easy to read and edit.",
+      "Under What to build, search open issues by number or title and pick one. The title and body are prefilled, you can still edit them, and links to the GitHub or Jira issue appear beside the form.",
+      "Under Where, confirm the project and repository, or tick Observer run for a run with no repository.",
+      "Under How to run, choose the loop. The list offers each loop's newest published version, for example build_feature@5. Pick a Sandbox Mode (Docker, Codespaces or Local); the hint below explains which agents each mode supports.",
+      "Review Loop Params (JSON), then click Submit Run. Cancel closes the window without starting anything."
+    ],
+    "whyItMatters": "Starting from the issue keeps the run tied to the work item and removes retyping. Dropdowns styled like the rest of the app and a version list that defaults to the newest published loop reduce wrong-version runs.",
+    "figures": [
+      {
+        "figNum": "FIG 08",
+        "file": "03-submit-run-modal.png",
+        "url": "http://localhost:3000/sessions",
+        "title": "Submit Run: Issue Picker Fills the Title and Description",
+        "caption": "The wide Submit Run window lets you pick an open issue to prefill the title and description, shows links to the GitHub or Jira issue, and lists each loop at its newest published version. It is closed without submitting.",
+        "callouts": [
+          "Issue picker",
+          "Prefilled title and body",
+          "GitHub / Jira links",
+          "Loop and Sandbox Mode"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "playbook-05",
+    "number": "Playbook 05",
+    "tocLabel": "Command Palette",
+    "workspace": "Global · Keyboard-First Chrome",
+    "title": "Jump Anywhere with the Command Palette",
+    "summary": "One shortcut searches projects, agents, loops and attention items from every screen.",
+    "keywords": "command palette keyboard shortcut jump search cmd k",
+    "steps": [
+      "Press ⌘K (macOS) or Ctrl+K, or click Search or jump… in the top bar.",
+      "Type part of a name: a project, an agent such as coder@4, a loop, or an attention item.",
+      "Use ↑ and ↓ to move through the matches and press Enter to open one.",
+      "Press Esc to close the palette."
+    ],
+    "whyItMatters": "With many projects, loops and runs, typing a few letters is faster than walking the sidebar, and it works the same from every screen.",
+    "figures": [
+      {
+        "figNum": "FIG 09",
+        "file": "04-command-palette.png",
+        "url": "http://localhost:3000/sessions",
+        "title": "Command Palette (⌘K) Instant Jump",
+        "caption": "The palette searches projects, agents, loops and attention items from anywhere in the app.",
+        "callouts": [
+          "⌘K / Ctrl+K",
+          "Mixed result kinds",
+          "Enter to open"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "playbook-06",
+    "number": "Playbook 06",
+    "tocLabel": "Assistant Drawer",
+    "workspace": "Assistant Drawer (⌘J)",
+    "title": "Ask the Workbench Copilot",
+    "summary": "The Assistant & Terminal drawer opens beside any screen, scoped to the project you are looking at. Its edge can be dragged to resize it.",
+    "keywords": "assistant drawer chat terminal local host cli container copilot resize",
+    "steps": [
+      "Press ⌘J (or Ctrl+J), or click Assistant & Terminal at the bottom of the left sidebar.",
+      "On the Assistant tab you are talking to the Workbench Copilot. Type in the message box to ask about runs, failing steps or loop drafts. Clear chat empties the conversation.",
+      "Use Run chat on to choose Container or Local Host CLI. Local Host CLI uses your workstation's own login instead of a stored key; Settings explains how to set it up.",
+      "Switch to the Terminal tab for an interactive shell. It connects to a live session, so open it only when you mean to use it."
+    ],
+    "whyItMatters": "Questions about runs and loop drafts are easiest to ask next to the screen they are about, without pasting context into another tool or storing personal keys in the browser.",
+    "figures": [
+      {
+        "figNum": "FIG 10",
+        "file": "05-assistant-chat.png",
+        "url": "http://localhost:3000/sessions",
+        "title": "Assistant Drawer Scoped to the Active Project",
+        "caption": "The Assistant & Terminal drawer opens beside any screen. Choose whether chat runs in the container or on your workstation (Local Host CLI). No message is sent in this capture.",
+        "callouts": [
+          "Assistant / Terminal tabs",
+          "Run chat on",
+          "Resizable panel"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "playbook-07",
+    "number": "Playbook 07",
+    "tocLabel": "Studio Macro Loops",
+    "workspace": "Workspace · Studio (/studio)",
+    "title": "Compose a Macro Loop from Stages",
+    "summary": "A macro loop chains child loops into stages such as Discovery, Build, Deploy and Observe.",
+    "keywords": "studio macro loop stages lifecycle child loop exit gate failure route collapse rail resize panels",
+    "steps": [
+      "Open Studio and stay on Loops (Macro & Child). Pick a macro loop such as deliver_feature in the loop selector.",
+      "Read the stages left to right. Each card shows its child loop, its exit gate and what happens on failure.",
+      "Click a stage to edit it in the right panel: name, phase type, environment, default child loop, the project value name, Exit Gate and On Failure Route. The ⓘ tips explain each heading.",
+      "Click Open Child Loop to zoom into a stage. Use the « button to collapse the sidebar, and drag the edge of a side panel to resize it."
+    ],
+    "whyItMatters": "Stages let a project swap in its own values without copying the whole delivery loop, so one definition serves every project.",
+    "figures": [
+      {
+        "figNum": "FIG 11",
+        "file": "07-studio-macro-pipeline.png",
+        "url": "http://localhost:3000/studio",
+        "title": "Studio: Macro Lifecycle View with the Navigation Rail Collapsed",
+        "caption": "A macro loop lays out its stages left to right. The « button collapsed the left rail to make room, and the side panels can be resized by dragging their edges.",
+        "callouts": [
+          "Four stages",
+          "Exit gate and failure route",
+          "Stage inspector",
+          "Collapsed rail"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "playbook-08",
+    "number": "Playbook 08",
+    "tocLabel": "Loop Canvas",
+    "workspace": "Workspace · Studio -> Loop canvas",
+    "title": "Read and Arrange a Loop on the Canvas",
+    "summary": "Child loops draw as a top-down flowchart. Failure routes are written on each card, and you can draw them as lines when you want to trace them.",
+    "keywords": "studio loop canvas flowchart failure routes show failure lines line key auto-arrange condition chip dashed loop back",
+    "steps": [
+      "Select a child loop such as build_feature. Steps flow from top to bottom.",
+      "Read each node card. A line such as on error → ask_for_help lists where a failure goes, so the card is complete without any extra lines.",
+      "Look at the chip above each step: there is one condition chip per step, such as python or passed, for the route that leads into it.",
+      "Click Show failure lines to draw the failure routes, and Hide failure lines to remove them. Click Line key to read the colors: grey after success, red on failure, amber when a state field matches, dashed for a loop back to an earlier step.",
+      "Click Auto-arrange to tidy the layout. Scrolling pans the canvas, and the controls at the lower left zoom and fit the view. Click a node to edit its pinned reference and typed parameters in the right panel."
+    ],
+    "whyItMatters": "A pipeline is only as safe as its failure paths. Listing them on the card and drawing them on demand keeps the happy path readable while the failure paths stay one click away.",
+    "figures": [
+      {
+        "figNum": "FIG 12",
+        "file": "08-studio-loop-canvas.png",
+        "url": "http://localhost:3000/studio",
+        "title": "Studio Loop Canvas: Top-Down Flowchart with Failure Routes on Each Card",
+        "caption": "Steps flow from top to bottom. Each node card lists where a failure goes (on error → …), and one condition chip sits above each step it leads into.",
+        "callouts": [
+          "Top-down layout",
+          "on error → … on each card",
+          "One condition chip per step",
+          "Node inspector"
+        ]
+      },
+      {
+        "figNum": "FIG 13",
+        "file": "08b-studio-failure-lines-and-key.png",
+        "url": "http://localhost:3000/studio",
+        "title": "Failure Lines Shown, with the Line Key Open",
+        "caption": "Show failure lines draws the failure routes. The Line key explains grey (after success), red (on failure), amber (when a state field matches) and dashed (loops back to an earlier step). Scrolling pans the canvas; Auto-arrange tidies the layout.",
+        "callouts": [
+          "Show / Hide failure lines",
+          "Line key",
+          "Dashed loop-back lines",
+          "Auto-arrange"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "playbook-09",
+    "number": "Playbook 09",
+    "tocLabel": "Python View",
+    "workspace": "Workspace · Studio -> Python SDK tab",
+    "title": "See the Same Loop as Python Code",
+    "summary": "The Python SDK tab renders the loop being edited as code, and JSON shows the raw definition.",
+    "keywords": "studio python sdk json view loop code publish registry git pr",
+    "steps": [
+      "With a loop selected, click the Python SDK tab beside Visual. The code is generated from the canvas and updates when the loop changes.",
+      "Click JSON to see the stored definition, and Visual to return to the canvas.",
+      "Use Validate Pin to check that the loop resolves, Publish to Registry to save a new version, or Publish + Open Git PR to propose the loop as code. Publishing saves a new version first, so use these only when you mean to ship."
+    ],
+    "whyItMatters": "Seeing the code view next to the canvas keeps the visual loop and the code you review in a pull request from drifting apart.",
+    "figures": [
+      {
+        "figNum": "FIG 14",
+        "file": "09-studio-python-sdk.png",
+        "url": "http://localhost:3000/studio",
+        "title": "Python View of a Loop",
+        "caption": "The Python SDK tab shows the same loop as code. Publish to Registry and Publish + Open Git PR are not pressed in this capture because they save a new version first.",
+        "callouts": [
+          "Visual / Python SDK / JSON",
+          "Generated @loop code",
+          "Publish buttons"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "playbook-10",
+    "number": "Playbook 10",
+    "tocLabel": "State Fields",
+    "workspace": "Workspace · Studio -> State Fields",
+    "title": "Review the Registered State Fields",
+    "summary": "State fields are the shared names nodes read and write. Registering them lets mistakes be caught before a run.",
+    "keywords": "state fields drawer registry types validation",
+    "steps": [
+      "Click State Fields (42) at the top right of Studio.",
+      "Search with Filter registered state fields to find a name, its type (string, number, object) and its description.",
+      "To add one, fill in field_name, a type and a description in the Register State Field form and click Register State Field.",
+      "Close the drawer with ×."
+    ],
+    "whyItMatters": "A node that reads a field nobody writes fails late and confusingly. A shared registry moves that failure to authoring time.",
+    "figures": [
+      {
+        "figNum": "FIG 15",
+        "file": "10-studio-state-fields-drawer.png",
+        "url": "http://localhost:3000/studio",
+        "title": "State Fields Drawer",
+        "caption": "Every field a node may read or write is registered here with a type and a description, so unknown-field mistakes are caught before a run.",
+        "callouts": [
+          "Register form",
+          "Filter box",
+          "Type and description"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "playbook-11",
+    "number": "Playbook 11",
+    "tocLabel": "Agents & Context Preview",
+    "workspace": "Workspace · Studio -> Agents",
+    "title": "Build an Agent and Preview Its Compiled Context",
+    "summary": "An agent is defined once for the whole organization: provider, model, workspace access, retries, tools and output contract.",
+    "keywords": "studio agents agent builder provider model binding workspace access read-only paths output contract info tips preview compiled context",
+    "steps": [
+      "Open the Agents tab and pick an agent such as coder. Versions are listed beside the name.",
+      "Choose a Provider and a Model Binding, then set Workspace Access, Max retries and Read-only paths (one per line).",
+      "Pick Allowed Tools, and use the Output Contract to require a structured reply. The ⓘ tips explain Provider, Model Binding, Workspace Access and the other unclear headings, and Pop out enlarges long text and JSON fields.",
+      "Click Preview Compiled Context to open the drawer with the runtime profile and the inputs for a dry-run preview (task title, repository and token budget).",
+      "Use Publish to Registry or Publish + Open Git PR only when you are ready to create a new version."
+    ],
+    "whyItMatters": "Defining an agent once and previewing what context it would receive keeps prompts and budgets from being tuned by trial and error in live runs.",
+    "figures": [
+      {
+        "figNum": "FIG 16",
+        "file": "11-studio-agent-builder.png",
+        "url": "http://localhost:3000/studio",
+        "title": "Agent Builder with Info Tips",
+        "caption": "An agent defines its provider, model, workspace access, retries, read-only paths and output contract. Small i tips explain the less obvious headings.",
+        "callouts": [
+          "Provider and Model Binding",
+          "Workspace Access",
+          "Read-only paths",
+          "Output Contract"
+        ]
+      },
+      {
+        "figNum": "FIG 17",
+        "file": "12-studio-context-preview.png",
+        "url": "http://localhost:3000/studio",
+        "title": "Preview Compiled Context Drawer",
+        "caption": "The drawer holds the runtime profile and the inputs for a dry-run context preview. The Compile button is not pressed in this capture.",
+        "callouts": [
+          "Runtime Scoring Profile",
+          "Task title / query",
+          "Token Budget"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "playbook-12",
+    "number": "Playbook 12",
+    "tocLabel": "Tools & Action Nodes",
+    "workspace": "Workspace · Studio -> Tools & Action Nodes",
+    "title": "Browse the Tools and Action Nodes Catalog",
+    "summary": "Catalog nodes are the Git-backed steps a loop can use: actions, gates and evaluators.",
+    "keywords": "studio tools action nodes catalog gate policy function ref declared inputs outputs scaffold",
+    "steps": [
+      "Open Tools & Action Nodes (Git) and pick a node from the list, grouped as Action, Gate and so on.",
+      "Read its Git Python Function Ref, which names the code that runs.",
+      "Check its declared inputs (state fields it reads) and outputs (state fields it writes).",
+      "For gates, Gate Policy says what happens if the gate cannot decide, for example block the run.",
+      "Scaffold Node PR in Git creates a new node as a pull request; use it only to add a node."
+    ],
+    "whyItMatters": "Declaring inputs, outputs and gate behavior in the catalog lets loop authors wire nodes together without reading their code.",
+    "figures": [
+      {
+        "figNum": "FIG 18",
+        "file": "13-studio-tools-action-nodes.png",
+        "url": "http://localhost:3000/studio",
+        "title": "Tools and Action Nodes Catalog",
+        "caption": "Each catalog node names the Git function it runs, the state fields it reads and writes, and what happens when a gate cannot decide.",
+        "callouts": [
+          "Function Ref",
+          "Declared inputs and outputs",
+          "Gate Policy"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "playbook-13",
+    "number": "Playbook 13",
+    "tocLabel": "Project Scope",
+    "workspace": "Workspace · Project & Intake (/intake)",
+    "title": "Set Up a Project: Repositories, Quality and Slot Values",
+    "summary": "A project groups repositories and holds the defaults that every run inherits.",
+    "keywords": "project intake repositories quality snapshot slot overrides default delivery loop jira key",
+    "steps": [
+      "Open Project & Intake and pick the project at the top. The blue chip shows how many org loops, agents and tools it inherits.",
+      "Under Attached GitHub Repositories, see each repository with its detected stack and an AGENTS.md button. Attach Repo adds one and Detach removes one.",
+      "Codebase Quality Snapshot shows the latest quality scan, or says none has been recorded yet.",
+      "Per-Project Loop & Slot Overrides sets the Default Delivery Loop and values such as ${stack} and ${deploy_workflow} that loops read. Save Project Bindings stores them.",
+      "Add a Jira Project Key to filter issues by Jira type, status and label; without one, issues come from the attached GitHub repositories."
+    ],
+    "whyItMatters": "Slot values let one org-wide loop behave correctly for a Python API and a React app without being copied.",
+    "figures": [
+      {
+        "figNum": "FIG 19",
+        "file": "14-intake-project-scope.png",
+        "url": "http://localhost:3000/intake",
+        "title": "Project Scope and Intake",
+        "caption": "A project attaches one or more GitHub repositories, shows a codebase quality snapshot, and sets the default loop and ${slot} values that its runs inherit.",
+        "callouts": [
+          "Attached repositories",
+          "Quality snapshot",
+          "Slot overrides",
+          "Default Delivery Loop"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "playbook-14",
+    "number": "Playbook 14",
+    "tocLabel": "Guardrail Studio",
+    "workspace": "Workspace · Project & Intake -> AGENTS.md",
+    "title": "Read and Edit a Repository's AGENTS.md Guardrails",
+    "summary": "AGENTS.md holds the rules agents follow in a repository. The guardrail studio loads it from GitHub.",
+    "keywords": "agents.md guardrail studio repository rules pull request",
+    "steps": [
+      "In Attached GitHub Repositories, click AGENTS.md beside a repository.",
+      "Pick the directory in Repository Directory, or type a Subdirectory Path and click Load.",
+      "Read or edit the Markdown Guardrail Rules.",
+      "Click Open AGENTS.md PR to propose the change, or Cancel to close without changing anything."
+    ],
+    "whyItMatters": "Rules kept in the repository are reviewed like code, so agent behavior changes go through the same pull request as everything else.",
+    "figures": [
+      {
+        "figNum": "FIG 20",
+        "file": "15-intake-agents-md-guardrail-studio.png",
+        "url": "http://localhost:3000/intake",
+        "title": "AGENTS.md Guardrail Studio",
+        "caption": "The studio loads the repository AGENTS.md so you can read or edit the rules before opening a pull request. It is closed here without opening one.",
+        "callouts": [
+          "Repository Directory",
+          "Markdown Guardrail Rules",
+          "Open AGENTS.md PR"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "playbook-15",
+    "number": "Playbook 15",
+    "tocLabel": "Issues & CI/CD",
+    "workspace": "Workspace · Project & Intake -> Issues and CI/CD",
+    "title": "Triage Issues and Inspect CI/CD Workflows",
+    "summary": "All Issues lists open work across the project's repositories, and CI/CD & Cloud Deploys shows GitHub Actions.",
+    "keywords": "issues github jira work items ci cd actions workflows dispatch new session",
+    "steps": [
+      "Open All Issues (GitHub & Jira). Use the repository filter to pick all attached repositories or one.",
+      "Click New Session on a row to open Submit Run prefilled for that issue. Refresh GitHub reloads the list, and New Issue creates one.",
+      "Open CI/CD & Cloud Deploys, choose a repository, then a Workflow File and Branch / Ref to review or dispatch a workflow."
+    ],
+    "whyItMatters": "Starting runs from the issue table and checking CI in the same place keeps the whole delivery loop on one screen.",
+    "figures": [
+      {
+        "figNum": "FIG 21",
+        "file": "16a-intake-work-items.png",
+        "url": "http://localhost:3000/intake",
+        "title": "All Issues from GitHub and Jira",
+        "caption": "Open issues from the attached repositories in one table, each with a New Session button that starts a run for it.",
+        "callouts": [
+          "Repository filter",
+          "New Session per issue",
+          "Refresh GitHub"
+        ]
+      },
+      {
+        "figNum": "FIG 22",
+        "file": "16b-intake-cicd-actions.png",
+        "url": "http://localhost:3000/intake",
+        "title": "CI/CD and Cloud Deploys",
+        "caption": "Pick a repository, workflow file and branch to review or dispatch GitHub Actions workflows.",
+        "callouts": [
+          "Repository",
+          "Workflow File",
+          "Branch / Ref"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "playbook-16",
+    "number": "Playbook 16",
+    "tocLabel": "Automation Triggers",
+    "workspace": "Workspace · Project & Intake -> Automation Triggers",
+    "title": "Start Runs Automatically with Triggers",
+    "summary": "A trigger starts a session by itself when an event happens in the repository or tracker.",
+    "keywords": "automation triggers fires when approval overlapping events schedule webhook alert pull request",
+    "steps": [
+      "Open Automation Triggers. The list below the form shows existing triggers, or tells you none exist yet.",
+      "In Create Automation Trigger, name the trigger and choose Fires when: manually, a branch is merged, a GitHub issue changes, a Jira issue transitions, on a schedule, an alert arrives, a pull request changes, or a workflow run finishes.",
+      "Pick the Target Loop, Repository and Base Branch. For pull request triggers, optionally pick the PR Action.",
+      "Set Approval to Start automatically or Ask a person before starting. Set Overlapping events to Run one at a time or Allow parallel runs.",
+      "Click Create Trigger. Triggers that wait for approval appear under Needs Your Decision on Sessions."
+    ],
+    "whyItMatters": "Asking a person before the first automatic start is the safe default for loops that touch production.",
+    "figures": [
+      {
+        "figNum": "FIG 23",
+        "file": "17-intake-automation-triggers.png",
+        "url": "http://localhost:3000/intake",
+        "title": "Automation Triggers",
+        "caption": "A trigger starts a session by itself when an event happens. Choose the event, the loop and repository, whether a person must approve each start, and how overlapping events are handled.",
+        "callouts": [
+          "Fires when",
+          "Target Loop",
+          "Approval",
+          "Overlapping events"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "playbook-17",
+    "number": "Playbook 17",
+    "tocLabel": "Org Registry",
+    "workspace": "Workspace · Org Registry (/registry)",
+    "title": "Review Registry Sources, MCP Servers and Memories",
+    "summary": "The Org Registry holds what is shared across every project: Git sources, skills, prompts, MCP servers, plugins and memories.",
+    "keywords": "org registry git sources skills prompts mcp servers needs setup edit memories show recent pin memory",
+    "steps": [
+      "Open Org Registry. The tabs show counts, and the sidebar badge shows how many Git sources are connected.",
+      "On MCP Tools, each server lists its transport and tool count. A server that is not ready says why under Needs setup. Built-in servers are managed by the platform; servers you add yourself also show an Edit button.",
+      "Click Discover Tools on a server to list the tools it offers.",
+      "Open Memories. It opens on recent memories; use Search memories, the Memory Type filter or Show Recent. Pin Memory saves a new one with a type, scope and confidence."
+    ],
+    "whyItMatters": "Saying why a server is not ready turns a silent missing tool into something an operator can fix.",
+    "figures": [
+      {
+        "figNum": "FIG 24",
+        "file": "18a-registry-mcp-servers.png",
+        "url": "http://localhost:3000/registry",
+        "title": "Org Registry: MCP Servers Explain Why They Are Not Ready",
+        "caption": "A server that cannot run yet says why under Needs setup. Servers you add yourself also get an Edit button; built-in ones are managed by the platform.",
+        "callouts": [
+          "Needs setup reason",
+          "Discover Tools",
+          "Add MCP server"
+        ]
+      },
+      {
+        "figNum": "FIG 25",
+        "file": "18b-registry-memories.png",
+        "url": "http://localhost:3000/registry",
+        "title": "Org Registry: Memories",
+        "caption": "The Memories tab opens on recent memories. Search by meaning, filter by type, and pin a new memory with a scope and a confidence.",
+        "callouts": [
+          "Show Recent",
+          "Memory Type filter",
+          "Pin Memory"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "playbook-18",
+    "number": "Playbook 18",
+    "tocLabel": "Settings & Theme",
+    "workspace": "Workspace · Settings (/settings)",
+    "title": "Configure GitHub, Tracing, the Host CLI and Sandboxes, and Switch Themes",
+    "summary": "Settings is one page of platform-wide choices. Dark Mode lives in the left sidebar.",
+    "keywords": "settings github credential mode langfuse tracing host cli bridge providers sandbox defaults dark mode theme",
+    "steps": [
+      "Open Settings. Under GitHub & Tracker Writeback, check Authentication Status and choose a GitHub Credential Mode (automatic, personal access token or GitHub App), whether to auto-comment and link pull requests, and a Default Loop Template.",
+      "Under Observability & Langfuse Tracing, set the log level and format and the Langfuse Base URL, and turn Enable Langfuse OTel spans on or off. Test Langfuse checks the connection.",
+      "Under Local Host CLI, see the bridge status and choose where chat runs. Model providers lists each provider, its models and Verify Auth, and warns when two entries share a base URL.",
+      "Under Sandbox Runtime Defaults, set the Default Sandbox Mode and the cloud deploy defaults, then Save Runtime Defaults.",
+      "Click Dark Mode in the left sidebar to switch themes. The choice is remembered in this browser only."
+    ],
+    "whyItMatters": "Each choice here applies to every project, so it is gathered in one place, with checks beside it that say whether it works.",
+    "figures": [
+      {
+        "figNum": "FIG 26",
+        "file": "19-settings.png",
+        "url": "http://localhost:3000/settings",
+        "title": "Settings: GitHub, Tracing, Host CLI, Providers and Sandbox Defaults",
+        "caption": "One page for GitHub credentials, Langfuse tracing, the Local Host CLI bridge, model providers, and default sandbox and cloud settings.",
+        "callouts": [
+          "GitHub status",
+          "Langfuse tracing",
+          "Host CLI bridge",
+          "Providers",
+          "Sandbox defaults"
+        ]
+      },
+      {
+        "figNum": "FIG 27",
+        "file": "20-studio-dark-theme.png",
+        "url": "http://localhost:3000/studio",
+        "title": "Dark Theme",
+        "caption": "Dark Mode in the left rail switches the whole app to a low-glare palette. The choice is remembered in this browser only.",
+        "callouts": [
+          "Dark Mode toggle",
+          "Canvas in dark theme"
+        ]
+      }
+    ]
+  }
+]

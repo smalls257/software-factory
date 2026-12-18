@@ -1,0 +1,7 @@
+# Software Factory
+.factory/checkpoints.db
+
+# Agent runtime artifacts — never commit these
+.dotnet/
+.pi/
+.nuget/

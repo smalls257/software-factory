@@ -1,0 +1,9 @@
+rules:
+  - id: FACTORY-PIPELINE-R005
+    pattern: "EdgeDef(..., resolve=lambda $ARGS: $BODY, ...)"
+    paths:
+      include:
+        - "factory/pipeline/"
+    message: "FACTORY-PIPELINE-R005: No anonymous lambda in EdgeDef resolve — use a named resolver."
+    languages: [python]
+    severity: ERROR

@@ -1,0 +1,21 @@
+rules:
+  # Every writer of a runs row holds a Run it read earlier (a list, a stuck-run sweep, the
+  # workflow's activity, a cancel). A write that takes that whole Run and puts it back rewrites
+  # every column with what was read: a cancel's error and end, a PR url saved since, a node
+  # parent that ended since were all overwritten that way. Run writes name their intent and take
+  # only the columns they own (CloseOpenRunAsync, RecordWorkflowEndAsync, SetPrUrlAsync, ...).
+  # CreateAsync is the one write that takes a Run: the row does not exist yet.
+  - id: ORCH-RUNS-R001
+    patterns:
+      - pattern-regex: "Task(<[^>]*>)?\\s+(?!CreateAsync\\b)\\w+\\(\\s*Run\\s+\\w+"
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Core/Interfaces/IRunRepository.cs"
+        - "**/orchestrator/src/FactoryOrchestrator.Infrastructure/Persistence/RunRepository.cs"
+    message: >-
+      ORCH-RUNS-R001: no run-repository write takes a whole Run (except CreateAsync). A
+      whole-row write from an earlier read overwrites whatever another writer set since. Add a
+      targeted, intention-named write over only the columns it changes, and guard a close with
+      completed_at IS NULL so the first closer's end stands.
+    languages: [generic]
+    severity: ERROR

@@ -1,0 +1,12 @@
+rules:
+  - id: FACTORY-NODES-R011
+    pattern-either:
+      - pattern: os.environ.get(...)
+      - pattern: os.environ[...]
+      - pattern: os.environ.setdefault(...)
+    paths:
+      include:
+        - "factory/nodes/"
+    message: "FACTORY-NODES-R011: No os.environ reads in node layer — accept config as parameters."
+    languages: [python]
+    severity: ERROR

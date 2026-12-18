@@ -1,0 +1,39 @@
+{
+  "type": "object",
+  "required": [
+    "status",
+    "summary",
+    "files_changed"
+  ],
+  "properties": {
+    "status": {
+      "description": "done: implementation complete and dotnet build passes. cannot_proceed: blocker encountered.",
+      "anyOf": [
+        {
+          "const": "done",
+          "type": "string"
+        },
+        {
+          "const": "cannot_proceed",
+          "type": "string"
+        }
+      ]
+    },
+    "summary": {
+      "maxLength": 2000,
+      "description": "2–4 sentence summary of what was implemented, or why the agent was blocked.",
+      "type": "string"
+    },
+    "files_changed": {
+      "description": "Paths of files created or modified, relative to the repository root.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "blocker": {
+      "description": "Non-null only when status is cannot_proceed. Describes what blocked progress.",
+      "type": "string"
+    }
+  }
+}

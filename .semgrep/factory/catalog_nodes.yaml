@@ -1,0 +1,39 @@
+# .semgrep/factory/catalog_nodes.yaml
+rules:
+  - id: catalog-node-no-direct-os-environ-write
+    severity: ERROR
+    languages: [python]
+    message: >
+      Catalog nodes must not mutate process environment. Pass values via
+      lifecycle context instead so retries are deterministic.
+    paths:
+      include:
+        - "factory/catalog_nodes/*.py"
+    pattern-either:
+      - pattern: os.environ[$KEY] = $VAL
+      - pattern: os.environ.update($D)
+
+  - id: catalog-node-no-secret-disk-write
+    severity: ERROR
+    languages: [python]
+    message: >
+      Catalog nodes must not write secret values to disk. Keep secrets in
+      memory (paramiko keys, in-process structures only).
+    paths:
+      include:
+        - "factory/catalog_nodes/*.py"
+    patterns:
+      - pattern: |
+          with open($PATH, ...) as $F:
+              ...
+              $F.write($S)
+      - metavariable-pattern:
+          metavariable: $S
+          pattern-either:
+            - pattern: state.lifecycle_context["secrets"][...]
+            - pattern: secrets[...]
+            - patterns:
+                - pattern: $X.get("$NAME")
+                - metavariable-regex:
+                    metavariable: $NAME
+                    regex: ".*(SECRET|KEY|TOKEN|PASSWORD).*"

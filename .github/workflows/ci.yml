@@ -1,0 +1,620 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  factory-tests:
+    name: factory (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install sdk + factory
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -e ./sdk
+          # api: factory-api ships in the worker image, and test_worker_image_dependencies
+          # maps every shipped import through this venv, fastapi included.
+          .venv/bin/pip install -e "./factory[dev,api]"
+      - name: Run factory unit + characterization tests
+        run: ./scripts/suites/factory.sh -q
+      # The F-03 port allowlist is only proven against the real tinyproxy image; the test skips without a
+      # Docker daemon, and an all-skipped file exits 0, so a skip here fails the job.
+      - name: Egress proxy container test (must run, never skip)
+        run: ./scripts/suites/egress-container.sh
+
+      # sdk/tests (79 tests: CLI, doctor, dev, blueprint/node, runner) was never
+      # selected by any CI job — tracker #81. It's collected here explicitly
+      # (sdk/pyproject.toml's testpaths = ["tests"] only applies when pytest is
+      # invoked with no path args, so passing sdk/tests directly bypasses that
+      # scoping rather than being silently dropped by it) and this job already
+      # installs the sdk package via `pip install -e ./sdk` above, so no new
+      # job is needed. Fully mocked/injected — no external dependencies.
+      #
+      # scripts/suites/sdk.sh now enforces the "did anything actually run"
+      # check itself (scripts/gates/assert_suite_floor.py against
+      # scripts/gates/suite_floors.json) — the summary-parse block that used
+      # to live here was a second copy of that same check and is gone.
+      - name: Run sdk unit tests
+        run: ./scripts/suites/sdk.sh -v
+
+  engine-conformance-tier1:
+    name: engine conformance (tier 1, launch)
+    runs-on: ubuntu-latest
+    # Violation prevented: Distributed Monolith. The two engines' launch mappings must read back as the
+    # same capabilities, submit tool and bash bounds. Needs no engine binary (design D9; Tier 2 is a
+    # worker-host run, R15). Named here so a rename or a skipped module cannot silently drop it:
+    # pytest exits 5 when nothing is collected, which fails this job.
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install sdk + factory
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -e ./sdk
+          .venv/bin/pip install -e "./factory[dev,api]"
+      - name: Run Tier 1 launch conformance
+        run: .venv/bin/python -m pytest factory/tests/test_engine_launch_conformance.py -q
+
+  context-service-tests:
+    name: context-service (pytest)
+    runs-on: ubuntu-latest
+    # The repo tests open a real asyncpg pool (they are not integration-marked);
+    # provision a throwaway Postgres and apply migrations so they hit real
+    # tables. Both env vars are set because the suite is split: most files read
+    # POSTGRES_URL, a few (blueprint/catalog/snapshot repo tests) read
+    # TEST_POSTGRES_URL. localhost is correct — Actions exposes services on the
+    # runner's localhost, not by service name.
+    env:
+      POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/factory_orchestrator
+      TEST_POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/factory_orchestrator
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: factory_orchestrator
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install context-service deps
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -r context-service/requirements.txt
+      - name: Apply migrations and seed catalog (same startup sequence src/main.py uses)
+        working-directory: context-service
+        run: |
+          ../.venv/bin/python - <<'PY'
+          import asyncio, os
+          from pathlib import Path
+          import asyncpg
+          from src.implementations.catalog_repository import CatalogNodeRepository
+          from src.implementations.state_field_repository import StateFieldRepository
+          from src.seed_catalog import seed_catalog
+
+          async def apply():
+              pool = await asyncpg.create_pool(os.environ["POSTGRES_URL"])
+              for sql_file in sorted(Path("migrations").glob("*.sql")):
+                  print(f"Applying migration: {sql_file.name}")
+                  async with pool.acquire() as conn:
+                      await conn.execute(sql_file.read_text())
+              await seed_catalog(CatalogNodeRepository(pool), StateFieldRepository(pool))
+              await pool.close()
+
+          asyncio.run(apply())
+          PY
+      - name: Run context-service tests
+        run: ./scripts/suites/context-service.sh -q
+
+  orchestrator-tests:
+    name: orchestrator (dotnet build+test, Semgrep gate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: "9.0.x"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+      - name: Install Semgrep
+        run: pip install "semgrep==$(cat .semgrep/VERSION)"
+      - name: Restore
+        run: dotnet restore orchestrator/FactoryOrchestrator.sln
+      - name: Build (runs the Semgrep pre-build gate — orchestrator/ + context-service/ packs)
+        run: dotnet build orchestrator/FactoryOrchestrator.sln --no-restore --configuration Release
+      - name: Test (Unit only — Integration runs in its own job)
+        run: ./scripts/suites/orchestrator-unit.sh
+
+  # Separate job (not appended to orchestrator-tests) because this suite needs a Docker
+  # daemon for Testcontainers.PostgreSql — orchestrator-tests' Unit run
+  # does not, and ubuntu-latest already ships Docker so no extra setup step is needed, but
+  # coupling this suite's container lifecycle to that job's critical path would slow down
+  # every PR for a dependency only this suite has. Self-contained: Testcontainers boots its
+  # own Postgres per test run, no compose stack required.
+  #
+  # FactoryOrchestrator.Tests.Integration was one of four suites tracker #79 found no CI
+  # job had ever selected. #86 cleared 115 pre-existing failures across three root causes
+  # and #90/#91 fixed two real product defects surfaced once the suite could actually run.
+  # MEASURED 2026-08-08: 205 collected / 205 passed / 0 failed / 0 skipped.
+  orchestrator-integration-tests:
+    name: orchestrator (Integration tests, Testcontainers)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: "9.0.x"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+      - name: Install Semgrep
+        run: pip install "semgrep==$(cat .semgrep/VERSION)"
+      - name: Restore
+        run: dotnet restore orchestrator/FactoryOrchestrator.sln
+      - name: Build (runs the Semgrep pre-build gate — orchestrator/ + context-service/ packs)
+        run: dotnet build orchestrator/FactoryOrchestrator.sln --no-restore --configuration Release
+      - name: Test
+        run: |
+          set -o pipefail
+          dotnet test orchestrator/tests/FactoryOrchestrator.Tests.Integration \
+            --no-build --configuration Release \
+            | tee integration-test-output.log
+
+          # dotnet test exits 0 on a zero-collection run — indistinguishable from a
+          # passing one — and that exact confusion is why this suite went unselected
+          # for so long (tracker #79/#93). Parse the summary line and fail unless
+          # passed is non-zero and skipped is zero.
+          summary=$(grep -E "Passed:|Failed:" integration-test-output.log | tail -1)
+          echo "Summary line: $summary"
+          passed=$(echo "$summary" | grep -oE "Passed:[[:space:]]*[0-9]+" | grep -oE "[0-9]+")
+          skipped=$(echo "$summary" | grep -oE "Skipped:[[:space:]]*[0-9]+" | grep -oE "[0-9]+")
+          if [ -z "$passed" ] || [ "$passed" -eq 0 ] || [ "$skipped" != "0" ]; then
+            echo "Integration tests collected zero tests, failed, or were skipped — investigate before trusting this job"
+            exit 1
+          fi
+
+  checker-tests:
+    name: CI checker unit tests (guardrails)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # scripts/tests/test_baselines_are_delete_only.py resolves a base
+          # ref (origin/main or main) to diff exemption baselines against. On
+          # a shallow checkout neither ref resolves, _base_ref() returns
+          # None, and the module-scoped `base` fixture SKIPs every delete-only
+          # test instead of enforcing it — exactly the case those tests exist
+          # to catch. Full history keeps the gate live in CI.
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+      # Semgrep gets its own venv: semgrep pins mcp==1.23.3 while the factory package needs
+      # mcp>=1.30.0 (F-18 advisories), so one resolver cannot satisfy both. Semgrep runs as a
+      # subprocess only, so isolation costs nothing and keeps the F-18 floor on the factory side.
+      - name: Install Semgrep in its own venv
+        run: |
+          python -m venv "$RUNNER_TEMP/semgrep-venv"
+          "$RUNNER_TEMP/semgrep-venv/bin/pip" install "semgrep==$(cat .semgrep/VERSION)"
+          mkdir -p "$HOME/.local/bin"
+          ln -s "$RUNNER_TEMP/semgrep-venv/bin/semgrep" "$HOME/.local/bin/semgrep"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # ONE pip invocation for everything else this job imports or shells out to: installed
+      # one after another, the factory package (langfuse) and the lint tools can leave pip's
+      # resolver in conflict; resolved together they agree.
+      #
+      # Why each piece:
+      #  - pytest, pyyaml: test_ci_invokes_suite_scripts.py parses this very file with
+      #    PyYAML via a hard `import yaml`; the fix for a collection failure is to
+      #    install the dependency, not to let the checker skip itself into vacuous green.
+      #  - lizard: the complexity gate and SF-SEAM-R002 import it.
+      #  - sdk + factory: test_action_manifests_current.py runs gen_action_manifests.py,
+      #    which imports every catalog node (jinja2, httpx, ...).
+      #  - ruff (same pin as the ratchets job): scripts/hooks/pre-commit exits non-zero
+      #    when ruff is absent, so test_pre_commit_hook.py's clean-module and F401 tests
+      #    cannot pass without it.
+      #  - semgrep: scripts/tests/test_guardrail_rules_fire.py and
+      #    test_no_vacuous_semgrep_packs.py skipif shutil.which("semgrep") is None, so
+      #    without it every planted-violation assertion silently no-ops (tracker #80;
+      #    this was the ONLY job that ran them). The explicit passed/skipped check after
+      #    the suite fails the job if this install is ever dropped.
+      - name: Install test dependencies
+        # One physical line: test_ci_invokes_suite_scripts.py judges raw-runner use per
+        # line (a continuation starting with "pytest" reads as a runner call).
+        run: pip install -e ./sdk -e ./factory pytest pyyaml lizard "ruff==0.15.7"
+      # Run from the repo root so `scripts` resolves as a namespace package
+      # (the tests import `from scripts.gates... import ...`). These
+      # checkers guard CI honesty — a regression in them must not ship silently.
+      # The Host/Origin gate tests run the shipped nginx image; pull it here so they cannot skip.
+      - name: Pull the Studio nginx image
+        run: docker pull "$(sed -n 's/^FROM \(nginx:[^ ]*\).*/\1/p' frontend/Dockerfile)"
+      - name: Run checker unit tests
+        run: |
+          set -o pipefail
+          ./scripts/suites/guardrails.sh -v | tee test-output.log
+
+          # scripts/suites/guardrails.sh now enforces the general "did the
+          # suite actually run" floor itself. This block is a NARROWER,
+          # DIFFERENT check the floor parser does not cover: the
+          # guardrail-rules-fire and no-vacuous-semgrep-packs tests skipif
+          # semgrep is missing specifically, and pytest exits 0 on an
+          # all-skipped run. If the Semgrep install step above is ever
+          # removed or its binary stops resolving, the suite floor could
+          # still be met (other tests still pass) while these specific
+          # planted-violation tests silently no-op. Fail explicitly on that
+          # named-file condition rather than trusting the floor alone.
+          guardrail_results=$(grep -E "^scripts/tests/test_(guardrail_rules_fire|secret_custody_rules_fire)\.py::" test-output.log)
+          # grep -c exits 1 on zero matches, which bash -e treats as failure: without
+          # `|| true` the all-passing case (0 skipped) killed this step silently.
+          passed=$(echo "$guardrail_results" | grep -c "PASSED" || true)
+          skipped=$(echo "$guardrail_results" | grep -c "SKIPPED" || true)
+          echo "guardrail rules-fire tests: $passed passed, $skipped skipped"
+          if [ "$passed" -eq 0 ] || [ "$skipped" -ne 0 ]; then
+            echo "guardrail-rules-fire tests were skipped — semgrep not on PATH in this job"
+            exit 1
+          fi
+
+          # The Studio Host/Origin gate tests skip when the nginx image is missing; a skipped gate is an
+          # untested CSRF/rebinding control, so any SKIPPED line here fails the job.
+          gate_results=$(grep -E "^scripts/tests/test_studio_nginx_gate\.py::" test-output.log)
+          gate_passed=$(echo "$gate_results" | grep -c "PASSED" || true)
+          gate_skipped=$(echo "$gate_results" | grep -c "SKIPPED" || true)
+          echo "studio nginx gate tests: $gate_passed passed, $gate_skipped skipped"
+          if [ "$gate_passed" -eq 0 ] || [ "$gate_skipped" -ne 0 ]; then
+            echo "studio nginx gate tests were skipped or missing — the docker pull above did not provide the image"
+            exit 1
+          fi
+
+  quickstart-smoke:
+    name: fresh-clone quickstart smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+      - name: Follow docs/getting-started.md step 1 verbatim
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -e ./sdk
+      - name: Follow step 2 — copy every required example file
+        run: |
+          cp .env.example .env
+          cp factory/.env.example factory/.env
+          cp context-service/.env.example context-service/.env
+          cp docs/examples/software-factory.pem.example /tmp/smoke.pem
+      - name: Fill only what a real operator must type in by hand
+        run: |
+          sed -i 's|^GITHUB_TOKEN=.*|GITHUB_TOKEN=ghp_smoketestplaceholder1234567890|' .env
+          sed -i 's|^HOST_FACTORY_DIR=.*|HOST_FACTORY_DIR='"$PWD"'/factory|' .env
+          sed -i 's|^HOST_PYTHON_EXECUTABLE=.*|HOST_PYTHON_EXECUTABLE='"$PWD"'/.venv/bin/python|' .env
+          sed -i 's|^GITHUB_APP_PRIVATE_KEY_PATH=.*|GITHUB_APP_PRIVATE_KEY_PATH=/tmp/smoke.pem|' .env
+      - name: Run factory doctor — must complete without a traceback
+        run: |
+          set +e
+          .venv/bin/factory doctor > doctor_output.txt 2>&1
+          exit_code=$?
+          cat doctor_output.txt
+          if grep -qiE "traceback|Error:" doctor_output.txt; then
+            echo "doctor crashed instead of reporting PASS/FAIL — see output above"
+            exit 1
+          fi
+          # docker/llm/github_app_permissions probes are expected to FAIL or DEFER
+          # in a bare CI runner with no docker daemon — this job only proves the
+          # command RUNS to completion against every tracked example file, not
+          # that every probe passes. exit_code is intentionally not asserted here.
+          echo "doctor completed with exit code $exit_code (informational)"
+      - name: All six probe names must appear (proves every example file was actually read)
+        run: |
+          for probe in GITHUB_TOKEN llm_provider docker HOST_FACTORY_DIR HOST_PYTHON_EXECUTABLE github_app_private_key github_app_permissions; do
+            grep -q "$probe" doctor_output.txt || { echo "missing probe: $probe"; exit 1; }
+          done
+
+  # ── GUARDRAIL GATES ─────────────────────────────────────────────────────────
+  # Every job below was MEASURED green against the tree before landing. None is
+  # aspirational: where the tree was dirty the check is diff-scoped or seeded
+  # from a baseline, because a gate that is red on its first run teaches people
+  # to route around it, and a bypassed gate is worse than no gate.
+  #
+  # These run in CI and not only in the pre-commit hook on purpose. SKIP_SEMGREP,
+  # --no-verify, and an uninstalled hook all route around local enforcement by
+  # design; a required status check is the one chokepoint they cannot reach.
+  # NEVER add SKIP_SEMGREP handling to a CI job "for parity" — that would convert
+  # the only bypass-proof layer into another advisory one.
+
+  semgrep-python:
+    name: semgrep (python packs — factory, sandbox, sdk-runtime, migrations, vocabulary)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # Full history: the diff-scoped scans below need a real merge-base.
+          # Without it `git merge-base` fails and a baseline scan silently
+          # degrades to a full scan — a Silent Fallback inside the gate itself.
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+      - name: Install Semgrep
+        run: pip install "semgrep==$(cat .semgrep/VERSION)"
+
+      # MEASURED 0 findings at landing -> blocking, full tree, immediately.
+      # These are the packs governing the sandbox and SDK-runtime boundaries and
+      # they were previously never executed in CI at all: a pack that never runs
+      # reports success indistinguishable from a clean scan.
+      - name: sandbox + sdk-runtime packs (blocking, full tree)
+        run: |
+          semgrep scan --config .semgrep/sandbox/ --config .semgrep/sdk-runtime/ \
+            factory/ sdk/ --error --metrics=off
+
+      # Full factory pack + guardrail rules (ERROR tier, blocking, full tree).
+      - name: factory + guardrail rules (blocking, full tree)
+        run: |
+          semgrep scan \
+            --config .semgrep/factory/ \
+            factory/ scripts/ --severity=ERROR --error --metrics=off
+
+      - name: factory pack — WARNING tier (advisory, tracked with an expiry)
+        continue-on-error: true
+        run: |
+          semgrep scan --config .semgrep/factory/ factory/ \
+            --severity=WARNING --metrics=off
+
+      # MEASURED 13 pre-existing findings (7 bare-name identity, 6 empty-author
+      # provenance) across immutable schema history. Those migrations can never
+      # be "fixed", so a full-tree scan would be permanently red. Diff-scoping is
+      # the only scope in which this rule is meaningful — see the pack header.
+      - name: migrations pack (diff-scoped — schema history is immutable)
+        run: |
+          BASE=$(git merge-base origin/${{ github.base_ref || 'main' }} HEAD) || {
+            echo "no merge-base — refusing to scan, a full scan here would be red for the wrong reason"; exit 1; }
+          echo "baseline commit: $BASE"
+          semgrep scan --config .semgrep/migrations/ \
+            context-service/migrations/ \
+            orchestrator/src/FactoryOrchestrator.Infrastructure/Persistence/Migrations.cs \
+            --baseline-commit "$BASE" --error --metrics=off
+
+      # MEASURED 2 pre-existing leaks (factory/runner.py) — the Phase 2 burn-down
+      # list, not a reason to red-line the tree today.
+      - name: vocabulary pack (diff-scoped — Phase 2 burn-down)
+        run: |
+          BASE=$(git merge-base origin/${{ github.base_ref || 'main' }} HEAD) || {
+            echo "no merge-base"; exit 1; }
+          semgrep scan --config .semgrep/vocabulary/ \
+            factory/ context-service/ sdk/ \
+            --baseline-commit "$BASE" --error --metrics=off
+
+  complexity:
+    name: complexity + lint ratchets (lizard, ruff, import boundaries)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install tools
+        run: pip install lizard "ruff==0.15.7" import-linter
+
+      # SF-COMP-R001. MEASURED offenders outside the delete-only .lizard-whitelist.txt
+      # fail CI. The whitelist is per-FUNCTION, which is why lizard owns this
+      # and ruff's C90 does not: ruff can only exempt whole FILES.
+      - name: SF-COMP-R001 — cyclomatic cap CCN 15
+        run: PYTHON=python scripts/gates/check_complexity.sh
+
+      # Module size gate: >200 lines blocks new non-test .py/.cs modules, warns on modified.
+      - name: Module size gate (200 lines max for new modules)
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE=$(git merge-base "origin/${{ github.base_ref }}" HEAD) || exit 1
+          else
+            BASE=$(git rev-parse HEAD~1 2>/dev/null || git rev-parse HEAD)
+          fi
+          mapfile -t NEW_FILES < <(git diff --name-only --diff-filter=A "$BASE"...HEAD)
+          mapfile -t MOD_FILES < <(git diff --name-only --diff-filter=M "$BASE"...HEAD)
+          ARGS=(--root .)
+          if [ ${#NEW_FILES[@]} -gt 0 ]; then ARGS+=(--new-files "${NEW_FILES[@]}"); fi
+          if [ ${#MOD_FILES[@]} -gt 0 ]; then ARGS+=(--modified-files "${MOD_FILES[@]}"); fi
+          python scripts/gates/check_module_size.py "${ARGS[@]}"
+
+      # E9 + F (syntax/indentation + pyflakes). MEASURED 0 -> blocking full tree.
+      - name: ruff E9,F (blocking, full tree)
+        run: ruff check factory context-service/src sdk/src --config ruff.toml
+
+      # SF-CORE-R001. Runs ONLY once the composition package exists, so it arms
+      # itself in the same PR that scaffolds the core — there is no window in
+      # which the core accumulates violations before its purity gate arrives.
+      - name: SF-CORE-R001 — composition core import boundaries
+        run: |
+          if [ -d factory/composition ]; then
+            pip install -e ./sdk -e ./factory
+            lint-imports
+          else
+            echo "factory/composition/ does not exist yet — contract not yet armed."
+            echo "It arms automatically in the PR that creates the package."
+          fi
+
+  guardrail-gates:
+    name: guardrail ratchets + expiries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+      - name: Install tools
+        run: pip install pyyaml lizard
+
+      # SF-MODEL-R003 — legacy coupling may only decrease.
+      - name: SF-MODEL-R003 — convergence ratchet
+        run: python scripts/ratchet/check.py
+
+      # SF-EXPIRY-R001 — the only gate that reads a DATE. Lands before the first
+      # grandfather artifact so no exception escapes the discipline.
+      - name: SF-EXPIRY-R001 — no exception past its death date
+        run: python scripts/gates/check_expiries.py
+
+      # SF-LEDGER-R001 — declared AGENTS.md rule IDs vs mechanical enforcers.
+      # Green on day one by construction (baseline = today's gap), so it blocks
+      # immediately; its only job is stopping NEW unenforced IDs.
+      - name: SF-LEDGER-R001 — rule-ledger parity
+        run: python scripts/check_rule_ledger.py
+
+      # SF-SEAM-R002 — self-arming: passes while no seam exists, FAILS the moment
+      # factory/composition/ appears without a listed, capped seam module.
+      - name: SF-SEAM-R002 — seam/shim size caps
+        run: python scripts/gates/check_seam_caps.py
+
+      # SF-SUBSTRATE-R001 (manifest half) — every frozen path must still resolve.
+      # A freeze manifest pointing at moved files is green because it guards
+      # nothing, which is the failure direction that goes unnoticed longest.
+      - name: SF-SUBSTRATE-R001 — freeze manifest resolves
+        run: python scripts/gates/check_substrate_diff.py --verify-manifest
+
+  substrate-freeze:
+    name: SF-SUBSTRATE-R001 — runtime substrate freeze
+    runs-on: ubuntu-latest
+    # PR-only: there is no label on a push, and the freeze is about what a change
+    # is ALLOWED to touch on its way in.
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+      - name: Fail unless a substrate edit is explicitly acknowledged
+        env:
+          # Labels are auditable and cannot be satisfied by a commit-message
+          # accident, which a keyword convention could.
+          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'substrate-change') }}
+        run: |
+          git fetch origin "${{ github.base_ref }}" --depth=0 || true
+          ARGS="--base origin/${{ github.base_ref }}"
+          if [ "$HAS_LABEL" = "true" ]; then ARGS="$ARGS --label-present"; fi
+          python scripts/gates/check_substrate_diff.py $ARGS
+
+  starter-library:
+    name: starter library (names, manifests, kit, check fixtures)
+    runs-on: ubuntu-latest
+    # The kit tests import `factory` (the task template test builds real agents),
+    # and a bare `pytest starter-kit/tests` has neither the repo root nor sdk/src
+    # on sys.path. Setting it here keeps every step independent of install mode.
+    env:
+      PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/sdk/src
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # A lint over a missing kit folder could pass vacuously; fail before any
+      # lint can run so this job cannot be green without the kit.
+      - name: Kit must exist
+        run: |
+          test -f starter-kit/kit.json || { echo "starter-kit/kit.json is missing"; exit 1; }
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: "9.0.x"
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: "1.22"
+      - name: Install sdk + factory
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -e ./sdk
+          .venv/bin/pip install -e "./factory[dev,api]"
+      - name: Lint library names
+        run: .venv/bin/python scripts/lint_library_names.py --kit starter-kit
+      - name: Action manifests are current
+        run: .venv/bin/python scripts/gen_action_manifests.py --check
+      - name: Kit locks are current
+        run: .venv/bin/python starter-kit/tools/build_kit.py --check
+      - name: Kit tests
+        run: .venv/bin/python -m pytest starter-kit/tests -q
+      # Needs network: the TypeScript fixtures install typescript from npm and
+      # the .NET fixtures restore NuGet packages.
+      - name: Check fixtures
+        run: ./scripts/suites/check-fixtures.sh -q
+
+  windows-checkout:
+    name: Windows checkout keeps LF and refuses native init
+    runs-on: windows-latest
+    steps:
+      # Windows Git defaults to core.autocrlf=true; setting it before checkout reproduces the exact
+      # clone a Windows user makes, so .gitattributes is proven against it rather than assumed.
+      - name: Set core.autocrlf=true before checkout
+        shell: bash
+        run: git config --global core.autocrlf true
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+      - name: Every shell script, Dockerfile and entrypoint is LF with no BOM
+        run: python scripts/windows/check_lf_checkout.py
+      - name: Install the SDK
+        run: python -m pip install -e ./sdk
+      - name: factory init refuses native Windows
+        run: python scripts/windows/check_init_refuses_native_windows.py
+
+  ci-gate:
+    name: CI gate (all services)
+    runs-on: ubuntu-latest
+    needs: [factory-tests, engine-conformance-tier1, context-service-tests, orchestrator-tests, orchestrator-integration-tests, checker-tests, quickstart-smoke, semgrep-python, complexity, guardrail-gates, substrate-freeze, starter-library, windows-checkout]
+    if: always()
+    steps:
+      - name: Fail if any required job failed or was cancelled
+        run: |
+          # 'cancelled' is checked alongside 'failure' because this job is the
+          # required status check: a dependency killed by a timeout, or by the
+          # concurrency group cancelling an in-flight run, leaves its result
+          # 'cancelled' — and a gate that only looks for 'failure' would report
+          # green for a PR whose tests never finished.
+          if [ "${{ contains(needs.*.result, 'failure') }}" = "true" ]; then
+            echo "One or more required CI jobs failed."
+            exit 1
+          fi
+          if [ "${{ contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            echo "One or more required CI jobs was cancelled — treating as not-passed."
+            exit 1
+          fi

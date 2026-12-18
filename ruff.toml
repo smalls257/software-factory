@@ -1,0 +1,49 @@
+# Python lint baseline for every first-party surface (factory, sdk, context-service).
+#
+# A ROOT config, deliberately, rather than per-package `[tool.ruff]` blocks:
+# context-service has no pyproject.toml at all, so a per-package approach would
+# leave the surface holding the migrations and registries — the exact surface
+# Phase 3 rewires — as the only one unlinted.
+#
+# ── WHAT IS DELIBERATELY ABSENT ──────────────────────────────────────────────
+# C901 (mccabe), PLR0912 (too-many-branches) and PLR0915 (too-many-statements)
+# are NOT selected, and that omission is load-bearing.
+#
+# Violation prevented: God Method — and the fix must be per-FUNCTION, because the
+# failure is one unit knowing too much. ruff's only suppression granularity is
+# `per-file-ignores`, so the moment one function needs an exemption the WHOLE
+# FILE loses its cap. factory/temporal_activities/__init__.py would go uncapped
+# to exempt `execute_node`, and the converged Phase 3 runner could then land in
+# that file at any complexity at all.
+#
+# lizard owns Python complexity instead (SF-COMP-R001,
+# scripts/gates/check_complexity.sh) because its waivers are per-function
+# (`path/to/file.py:function`). Two complexity counters would also produce two
+# different CCN numbers for the same function and double-red the same line,
+# which trains people to disbelieve both.
+
+target-version = "py311"
+line-length = 120
+
+extend-exclude = [
+    ".venv",
+    "venv",
+    "node_modules",
+    ".worktrees",
+    ".claude",
+    "**/migrations",
+    "factory/stacks/*/scaffold",   # Jinja templates — not valid Python
+]
+
+# Both E9 (syntax/indentation) and F (pyflakes) are 0 findings full-tree and
+# block across factory, context-service/src, and sdk/src.
+[lint]
+select = ["E9", "F"]
+
+[lint.per-file-ignores]
+# Package re-export surfaces: an `__init__.py` exists to import names for others
+# to use, so F401 (imported but unused) is the intended behavior, not a defect.
+"**/__init__.py" = ["F401"]
+# Test files may import fixtures for their side effects.
+"**/tests/**" = ["F401"]
+"**/conftest.py" = ["F401"]

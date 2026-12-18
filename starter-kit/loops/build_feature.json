@@ -1,0 +1,617 @@
+{
+  "description": "Code a change with tests, check it, open a pull request, have it reviewed, then merge it or wait for approval. Failed checks and rejected reviews go back to the coder, or to the test writer when only tests are wanted, at most twice. Use when a task needs code written and a pull request opened; the run needs a stack setting. Do not use when the pull request already exists; use review_pull_request.",
+  "graph": {
+    "edges": [
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_null"
+        },
+        "source": "action:confirm_stack@1",
+        "target": "agent:coder@6"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "action:confirm_stack@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_null"
+        },
+        "source": "agent:coder@6",
+        "target": "agent:test_writer@6"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "agent:coder@6",
+        "target": "action:publish_failed_work@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "agent:test_writer@6",
+        "target": "action:publish_failed_work@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "stack",
+              "op": "eq",
+              "value": "python"
+            }
+          ]
+        },
+        "source": "agent:test_writer@6",
+        "target": "action:check_python@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "passed"
+            },
+            {
+              "field": "error",
+              "op": "is_null"
+            }
+          ]
+        },
+        "source": "action:check_python@1",
+        "target": "action:commit_and_push@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "failed"
+            },
+            {
+              "field": "error",
+              "op": "is_not_null"
+            }
+          ]
+        },
+        "source": "action:check_python@1",
+        "target": "action:request_rework@3"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "could_not_run"
+            },
+            {
+              "field": "error",
+              "op": "is_not_null"
+            }
+          ]
+        },
+        "source": "action:check_python@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "stack",
+              "op": "eq",
+              "value": "typescript"
+            }
+          ]
+        },
+        "source": "agent:test_writer@6",
+        "target": "action:check_typescript@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "passed"
+            },
+            {
+              "field": "error",
+              "op": "is_null"
+            }
+          ]
+        },
+        "source": "action:check_typescript@1",
+        "target": "action:commit_and_push@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "failed"
+            },
+            {
+              "field": "error",
+              "op": "is_not_null"
+            }
+          ]
+        },
+        "source": "action:check_typescript@1",
+        "target": "action:request_rework@3"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "could_not_run"
+            },
+            {
+              "field": "error",
+              "op": "is_not_null"
+            }
+          ]
+        },
+        "source": "action:check_typescript@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "stack",
+              "op": "eq",
+              "value": "dotnet"
+            }
+          ]
+        },
+        "source": "agent:test_writer@6",
+        "target": "action:check_dotnet@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "passed"
+            },
+            {
+              "field": "error",
+              "op": "is_null"
+            }
+          ]
+        },
+        "source": "action:check_dotnet@1",
+        "target": "action:commit_and_push@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "failed"
+            },
+            {
+              "field": "error",
+              "op": "is_not_null"
+            }
+          ]
+        },
+        "source": "action:check_dotnet@1",
+        "target": "action:request_rework@3"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "could_not_run"
+            },
+            {
+              "field": "error",
+              "op": "is_not_null"
+            }
+          ]
+        },
+        "source": "action:check_dotnet@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "stack",
+              "op": "eq",
+              "value": "go"
+            }
+          ]
+        },
+        "source": "agent:test_writer@6",
+        "target": "action:check_go@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "passed"
+            },
+            {
+              "field": "error",
+              "op": "is_null"
+            }
+          ]
+        },
+        "source": "action:check_go@1",
+        "target": "action:commit_and_push@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "failed"
+            },
+            {
+              "field": "error",
+              "op": "is_not_null"
+            }
+          ]
+        },
+        "source": "action:check_go@1",
+        "target": "action:request_rework@3"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "could_not_run"
+            },
+            {
+              "field": "error",
+              "op": "is_not_null"
+            }
+          ]
+        },
+        "source": "action:check_go@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "rework_target",
+              "op": "eq",
+              "value": "tests"
+            }
+          ]
+        },
+        "source": "action:request_rework@3",
+        "target": "agent:test_writer@6"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "rework_target",
+              "op": "neq",
+              "value": "tests"
+            }
+          ]
+        },
+        "source": "action:request_rework@3",
+        "target": "agent:coder@6"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "action:request_rework@3",
+        "target": "action:publish_failed_work@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_null"
+        },
+        "source": "action:commit_and_push@1",
+        "target": "action:open_pull_request@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "action:commit_and_push@1",
+        "target": "action:publish_failed_work@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_null"
+        },
+        "source": "action:open_pull_request@1",
+        "target": "agent:pull_request_reviewer@3"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "action:open_pull_request@1",
+        "target": "action:publish_failed_work@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_null"
+        },
+        "source": "agent:pull_request_reviewer@3",
+        "target": "action:post_review_verdict@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "agent:pull_request_reviewer@3",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "review_passed",
+              "op": "eq",
+              "value": true
+            }
+          ]
+        },
+        "source": "action:post_review_verdict@1",
+        "target": "action:score_pull_request_risk@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "review_passed",
+              "op": "neq",
+              "value": true
+            }
+          ]
+        },
+        "source": "action:post_review_verdict@1",
+        "target": "action:request_rework@3"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "action:post_review_verdict@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "pr_classification",
+              "op": "eq",
+              "value": "auto_merge"
+            }
+          ]
+        },
+        "source": "action:score_pull_request_risk@1",
+        "target": "action:merge_pull_request@3"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "pr_classification",
+              "op": "neq",
+              "value": "auto_merge"
+            }
+          ]
+        },
+        "source": "action:score_pull_request_risk@1",
+        "target": "gate:wait_for_approval@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "action:score_pull_request_risk@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "gate_passed",
+              "op": "eq",
+              "value": true
+            }
+          ]
+        },
+        "source": "gate:wait_for_approval@1",
+        "target": "action:merge_pull_request@3"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "gate:wait_for_approval@1",
+        "target": "action:request_rework@3"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "pr_merged",
+              "op": "eq",
+              "value": true
+            }
+          ]
+        },
+        "source": "action:merge_pull_request@3",
+        "target": "END"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "pr_outcome",
+              "op": "eq",
+              "value": "awaiting required human review"
+            }
+          ]
+        },
+        "source": "action:merge_pull_request@3",
+        "target": "END"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "action:merge_pull_request@3",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "always": true
+        },
+        "source": "action:publish_failed_work@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "always": true
+        },
+        "source": "action:ask_for_help@1",
+        "target": "END"
+      }
+    ],
+    "entry_node": "action:confirm_stack@1",
+    "nodes": [
+      {
+        "params": {
+          "stack": "${stack}"
+        },
+        "ref": "action:confirm_stack@1"
+      },
+      "agent:coder@6",
+      "agent:test_writer@6",
+      "action:check_python@1",
+      "action:check_typescript@1",
+      "action:check_dotnet@1",
+      "action:check_go@1",
+      {
+        "params": {
+          "max_reworks": 2
+        },
+        "ref": "action:request_rework@3"
+      },
+      "action:commit_and_push@1",
+      "action:open_pull_request@1",
+      "agent:pull_request_reviewer@3",
+      "action:post_review_verdict@1",
+      "action:score_pull_request_risk@1",
+      "gate:wait_for_approval@1",
+      "action:merge_pull_request@3",
+      "action:publish_failed_work@1",
+      "action:ask_for_help@1"
+    ]
+  },
+  "name": "build_feature",
+  "outputs": [
+    "branch",
+    "pr_url",
+    "pr_number",
+    "review_passed",
+    "pr_classification",
+    "pr_merged",
+    "pr_outcome"
+  ],
+  "params": {},
+  "title": "Build a feature",
+  "version": 8
+}

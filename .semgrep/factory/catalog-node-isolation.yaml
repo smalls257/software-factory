@@ -1,0 +1,16 @@
+rules:
+  - id: catalog-node-reads-lifecycle-context
+    message: >
+      Catalog nodes must not read state["lifecycle_context"] directly — the
+      lifecycle layer owns that shape, and nodes that peek at it become coupled
+      to the lifecycle graph. Declare what you need via node state keys and
+      let the lifecycle layer write them back through context_writes.
+    severity: ERROR
+    languages: [python]
+    paths:
+      include:
+        - "factory/nodes/**/*.py"
+        - "factory/catalog_nodes/**/*.py"
+    pattern-either:
+      - pattern: state["lifecycle_context"]
+      - pattern: state.get("lifecycle_context")

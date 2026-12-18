@@ -1,0 +1,29 @@
+<Project>
+
+  <!--
+    Semgrep runs before every build and fails the build on any rule violation.
+    Rules live in .semgrep/orchestrator/ and .semgrep/context-service/ at the repo root.
+    To skip locally (break-glass only): set env var SKIP_SEMGREP=1
+    It runs through scripts/semgrep-pinned.sh, which uses the version in
+    .semgrep/VERSION (the one CI installs) or fails naming both versions.
+  -->
+  <Target Name="SemgrepLint" BeforeTargets="Build" Condition="'$(SKIP_SEMGREP)' != '1'">
+    <PropertyGroup>
+      <SemgrepOrchestratorConfig>$(MSBuildThisFileDirectory)..\.semgrep\orchestrator\</SemgrepOrchestratorConfig>
+      <SemgrepContextServiceConfig>$(MSBuildThisFileDirectory)..\.semgrep\context-service\</SemgrepContextServiceConfig>
+      <SemgrepTarget>$(MSBuildThisFileDirectory)src\</SemgrepTarget>
+      <SemgrepPinned>bash &quot;$(MSBuildThisFileDirectory)../scripts/semgrep-pinned.sh&quot;</SemgrepPinned>
+    </PropertyGroup>
+    <Exec
+      Command="$(SemgrepPinned) scan --config &quot;$(SemgrepOrchestratorConfig)&quot; &quot;$(SemgrepTarget)&quot; --error --quiet"
+      WorkingDirectory="$(MSBuildThisFileDirectory)"
+      ConsoleToMSBuild="true"
+      IgnoreExitCode="false" />
+    <Exec
+      Command="$(SemgrepPinned) scan --config &quot;$(SemgrepContextServiceConfig)&quot; &quot;$(MSBuildThisFileDirectory)..\&quot; --error --quiet"
+      WorkingDirectory="$(MSBuildThisFileDirectory)"
+      ConsoleToMSBuild="true"
+      IgnoreExitCode="false" />
+  </Target>
+
+</Project>

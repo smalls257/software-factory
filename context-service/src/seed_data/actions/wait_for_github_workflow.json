@@ -1,0 +1,31 @@
+{
+  "content_hash": "07c0d20bd48a32258765da10392daba07e4c87949bf86a5d69547e86501bac1a",
+  "description": "Polls a GitHub Actions workflow run until it completes and records its status and conclusion. Use when a loop must know whether a started workflow succeeded. Do not use to start a workflow (start_github_workflow does that).",
+  "function_ref": "factory.catalog_nodes.wait_for_github_workflow.NODE_IMPL.run",
+  "gate_policy": null,
+  "history": {
+    "1": "07c0d20bd48a32258765da10392daba07e4c87949bf86a5d69547e86501bac1a"
+  },
+  "name": "wait_for_github_workflow",
+  "node_type": "action",
+  "operation_summary": "",
+  "reads": [],
+  "required_secrets": [
+    {
+      "name": "GITHUB_TOKEN",
+      "required": true,
+      "scope_kind": "project"
+    }
+  ],
+  "tags": [
+    "deploy"
+  ],
+  "title": "Wait for GitHub workflow",
+  "version": 1,
+  "writes": [
+    "workflow_run_id",
+    "workflow_status",
+    "workflow_conclusion",
+    "workflow_url"
+  ]
+}

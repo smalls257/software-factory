@@ -1,0 +1,16 @@
+# No User/Group drop: the image already starts as nobody (see
+# Dockerfile.egress-proxy). Dropping again from a non-root uid is a no-op at
+# best and re-breaks LogFile at worst.
+Port 8888
+Listen 0.0.0.0
+# idle connection timeout — not the request wallclock
+Timeout 600
+LogLevel Info
+LogFile "/var/log/tinyproxy/tinyproxy.log"
+
+# Default-deny — only entries in the filter list are reachable.
+Filter "/etc/tinyproxy/allowlist"
+FilterDefaultDeny Yes
+FilterExtended On
+# Match the whole URL so the port is part of the decision, not just the host.
+FilterURLs On

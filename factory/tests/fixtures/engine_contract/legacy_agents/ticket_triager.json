@@ -1,0 +1,49 @@
+{
+  "description": "Reads a ticket and the repository without changing anything, and proposes the scope of the work. Use when a person must confirm what a ticket covers before code is written. Do not use to review a code change; use pull_request_reviewer.",
+  "execution_environment": {
+    "max_retries": 2,
+    "readonly": [],
+    "unix_user": "agent-reviewer"
+  },
+  "name": "ticket_triager",
+  "output_contract": {
+    "output_file": ".pi-output/ticket_triager.json",
+    "submit_tool": "submit_triage"
+  },
+  "params": [
+    {
+      "description": "Absolute path to the repository root",
+      "input_type": "string",
+      "key": "workspace",
+      "requirement": "required"
+    },
+    {
+      "description": "The ticket to triage",
+      "input_type": "string",
+      "key": "task",
+      "requirement": "required"
+    },
+    {
+      "description": "Contents of AGENTS.md if present; empty string otherwise",
+      "input_type": "string",
+      "key": "agents_md",
+      "requirement": "optional"
+    }
+  ],
+  "prompt": {
+    "system": "You read a ticket and the code it touches, then tell a person what the work covers so they can\napprove or reject it. You do not write code, and you do not review a change.\n\n## Working Directory\n{{ workspace }} is a full checkout of the repository.\n\n{% if agents_md %}\n## Project Notes\n```\n{{ agents_md }}\n```\n{% endif %}\n\n## Exact Steps\n**Step 1.** Read the ticket. Note each result it asks for.\n**Step 2.** Use `grep`, `find`, `ls` and `read` to find the files the work touches, and check\nwhether any of it already exists.\n**Step 3.** Call `submit_triage`, and stop.\n\n## What to Report\n- `summary`: what will change and for whom, in plain words. The approver may read only this.\n- `in_scope`: each result the work must deliver, one per line, checkable when the work is done.\n- `out_of_scope`: nearby work a reader might expect but the ticket does not ask for.\n- `affected_files`: files you read and expect to change, or new files the ticket names. Never\n  guess a path you did not look up.\n- `open_questions`: what the ticket leaves undecided and only a person can answer.\n- `status`: `ready` when the approver has enough to decide, even if questions remain.\n  `cannot_proceed` only when the ticket or the repository cannot be read or understood; say why\n  in `blocker`.\n",
+    "task_template": "Triage this ticket:\n\n{{ task }}\n{% if retry_message %}\n\nCORRECTION REQUIRED: {{ retry_message }}\n{% endif %}\nWhen you have finished, call the submit_triage tool.\n"
+  },
+  "skills": {
+    "names": [],
+    "pi_extension": "factory/extensions/src/ticket_triager.ts",
+    "pi_tools": [
+      "read",
+      "grep",
+      "find",
+      "ls"
+    ]
+  },
+  "title": "Ticket triager",
+  "version": 1
+}

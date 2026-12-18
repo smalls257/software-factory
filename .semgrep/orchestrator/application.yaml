@@ -1,0 +1,61 @@
+rules:
+  - id: ORCH-APP-R002
+    patterns:
+      - pattern-either:
+          - pattern: using Dapper;
+          - pattern: using Temporalio;
+          - pattern: using Temporalio.$X;
+          - pattern: using StackExchange.Redis;
+          - pattern: using StackExchange.Redis.$X;
+          - pattern: using Microsoft.AspNetCore;
+          - pattern: using Microsoft.AspNetCore.$X;
+          - pattern: using Npgsql;
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Application/"
+    message: "ORCH-APP-R002: Application must not import infrastructure namespaces."
+    languages: [csharp]
+    severity: ERROR
+
+  - id: ORCH-APP-R007
+    patterns:
+      - pattern: |
+          catch (Exception $EX) { ... }
+      - pattern-not: |
+          catch (Exception $EX) { ... throw; }
+      - pattern-not: |
+          catch (Exception $EX) { ... throw $SOMETHING; }
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Application/"
+    message: "ORCH-APP-R007: Broad catch(Exception) that returns normally in Application."
+    languages: [csharp]
+    severity: ERROR
+
+  - id: ORCH-APP-R008
+    patterns:
+      - pattern-either:
+          - pattern: JsonDocument.Parse(...)
+          - pattern: JsonSerializer.Deserialize(...)
+          - pattern: JsonSerializer.Deserialize<$T>(...)
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Application/"
+    message: "ORCH-APP-R008: No inline JSON parsing in Application."
+    languages: [csharp]
+    severity: ERROR
+
+  - id: ORCH-APP-R013
+    patterns:
+      - pattern-either:
+          - pattern: $LOGGER.LogInformation($"...");
+          - pattern: $LOGGER.LogWarning($"...");
+          - pattern: $LOGGER.LogError($"...");
+          - pattern: $LOGGER.LogDebug($"...");
+          - pattern: $LOGGER.LogCritical($"...");
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Application/"
+    message: "ORCH-APP-R013: Use structured placeholders in logger calls, not string interpolation."
+    languages: [csharp]
+    severity: ERROR

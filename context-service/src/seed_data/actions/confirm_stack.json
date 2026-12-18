@@ -1,0 +1,23 @@
+{
+  "content_hash": "25a2df075e99f70eac5b19b2e54cbceb931c857d7ed9f03bfd19c983afd60223",
+  "description": "Checks that the run names a known language stack and records it for the steps that follow. Use when one loop serves several stacks and must pick the right check. Do not use to detect a stack from the files; it only confirms the run's setting.",
+  "function_ref": "factory.catalog_nodes.confirm_stack.NODE_IMPL.run",
+  "gate_policy": null,
+  "history": {
+    "1": "25a2df075e99f70eac5b19b2e54cbceb931c857d7ed9f03bfd19c983afd60223"
+  },
+  "name": "confirm_stack",
+  "node_type": "action",
+  "operation_summary": "",
+  "reads": [],
+  "required_secrets": [],
+  "tags": [
+    "routing"
+  ],
+  "title": "Confirm the stack",
+  "version": 1,
+  "writes": [
+    "stack",
+    "error"
+  ]
+}

@@ -1,0 +1,139 @@
+---
+name: add-feature
+description: Add a new resource end-to-end through all clean architecture layers
+---
+
+# Skill: Add Feature
+
+Implement a complete vertical slice for one resource (e.g. `Order`, `Product`, `User`).
+Touch every layer in dependency order: Domain → Application → Persistence → Api.
+
+## Steps
+
+### 1. Domain — `src/{{ service_name }}.Domain/`
+Create `Entities/{Resource}.cs`:
+```csharp
+public class {Resource}
+{
+    public Guid Id { get; private set; } = Guid.NewGuid();
+    public required string Name { get; set; }
+    public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
+}
+```
+
+### 2. Application — `src/{{ service_name }}.Application/`
+
+**Interface** — `Interfaces/I{Resource}Repository.cs`:
+```csharp
+public interface I{Resource}Repository
+{
+    Task<{Resource}?> GetByIdAsync(Guid id, CancellationToken ct);
+    Task<IReadOnlyList<{Resource}>> ListAsync(CancellationToken ct);
+    Task AddAsync({Resource} entity, CancellationToken ct);
+    Task SaveChangesAsync(CancellationToken ct);
+}
+```
+
+**DTO** — `DTOs/{Resource}Dto.cs`:
+```csharp
+public record {Resource}Dto(Guid Id, string Name, DateTime CreatedAt);
+```
+
+**Request** — `DTOs/Create{Resource}Request.cs`:
+```csharp
+public record Create{Resource}Request(string Name);
+```
+
+**Service interface** — `Services/I{Resource}Service.cs`:
+```csharp
+public interface I{Resource}Service
+{
+    Task<Result<{Resource}Dto>> GetAsync(Guid id, CancellationToken ct);
+    Task<Result<IReadOnlyList<{Resource}Dto>>> ListAsync(CancellationToken ct);
+    Task<Result<{Resource}Dto>> CreateAsync(Create{Resource}Request request, CancellationToken ct);
+}
+```
+
+**Service** — `Services/{Resource}Service.cs`:
+- Inject `I{Resource}Repository`
+- Return `Result<T>` for every method
+- Keep each method under 15 lines
+
+### 3. Persistence — `src/{{ service_name }}.Persistence/`
+
+**Configuration** — `Configurations/{Resource}Configuration.cs`:
+```csharp
+public class {Resource}Configuration : IEntityTypeConfiguration<{Resource}>
+{
+    public void Configure(EntityTypeBuilder<{Resource}> builder)
+    {
+        builder.HasKey(e => e.Id);
+        builder.Property(e => e.Name).IsRequired().HasMaxLength(200);
+    }
+}
+```
+
+**DbSet** — add to `AppDbContext.cs`:
+```csharp
+public DbSet<{Resource}> {Resource}s => Set<{Resource}>();
+```
+
+**Repository** — `Repositories/{Resource}Repository.cs`:
+```csharp
+public class {Resource}Repository(AppDbContext db) : I{Resource}Repository { ... }
+```
+
+Register in `PersistenceExtensions.cs`:
+```csharp
+services.AddScoped<I{Resource}Repository, {Resource}Repository>();
+```
+
+**Migration** — run from repo root:
+```bash
+dotnet ef migrations add Add{Resource} \
+  --project src/{{ service_name }}.Persistence \
+  --startup-project src/{{ service_name }}.Api
+```
+
+### 4. Api — `src/{{ service_name }}.Api/`
+
+**Controller** — `Controllers/{Resource}sController.cs`:
+```csharp
+[ApiController]
+[Route("api/[controller]")]
+public class {Resource}sController(I{Resource}Service service) : ControllerBase
+{
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<{Resource}Dto>> GetAsync(Guid id, CancellationToken ct)
+    {
+        var result = await service.GetAsync(id, ct);
+        return result.IsSuccess ? Ok(result.Value) : NotFound(result.Error);
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<{Resource}Dto>> CreateAsync(
+        Create{Resource}Request request, CancellationToken ct)
+    {
+        var result = await service.CreateAsync(request, ct);
+        return result.IsSuccess
+            ? CreatedAtAction(nameof(GetAsync), new { id = result.Value!.Id }, result.Value)
+            : BadRequest(result.Error);
+    }
+}
+```
+
+Register service in `Program.cs`:
+```csharp
+builder.Services.AddScoped<I{Resource}Service, {Resource}Service>();
+```
+
+## Done when
+- `dotnet build` exits 0
+- All new files follow conventions in their respective layer AGENTS.md
+- Every service and repository has an interface
+- Controller injects only the service interface
+
+## Do not
+- Run `dotnet ef database update`
+- Add business logic to controllers or Program.cs
+- Import from Persistence or Infrastructure in Application or Domain

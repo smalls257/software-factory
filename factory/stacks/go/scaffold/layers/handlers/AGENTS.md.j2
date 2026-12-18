@@ -1,0 +1,36 @@
+# handlers/AGENTS.md
+
+Handlers are thin HTTP entry points. Decode the request, call one service
+function, encode the response. No business logic here.
+
+## Naming
+- File: `{resource}_handler.go`
+- Handler func: `Handle{Action}{Resource}` (e.g. `HandleCreateUser`)
+- Route registration lives in `main.go` or a dedicated `routes.go`
+
+## Structure
+```go
+func (h *{Resource}Handler) HandleGet{Resource}(w http.ResponseWriter, r *http.Request) {
+    id, err := uuid.Parse(r.PathValue("id"))
+    if err != nil {
+        http.Error(w, "invalid id", http.StatusBadRequest)
+        return
+    }
+    result, err := h.service.Get(r.Context(), id)
+    if err != nil {
+        http.Error(w, err.Error(), http.StatusNotFound)
+        return
+    }
+    json.NewEncoder(w).Encode(result)
+}
+```
+
+## Rules
+- Inject the service interface via struct field — never instantiate services in handlers
+- Always check errors immediately and return early
+- Use `r.Context()` — never `context.Background()` inside a handler
+- Set `Content-Type: application/json` before writing the body
+
+## Adding a new handler
+1. Create `handlers/{resource}_handler.go`
+2. Register routes in `main.go` or `routes.go` alongside existing routes

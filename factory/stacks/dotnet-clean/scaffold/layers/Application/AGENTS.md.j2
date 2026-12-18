@@ -1,0 +1,79 @@
+# {{ service_name }}.Application — AGENTS.md
+
+Application is the use-case layer. It orchestrates domain objects and depends on
+interfaces it defines itself — never on Infrastructure or Persistence directly.
+
+## What belongs here
+- Repository interfaces (`IOrderRepository`, `IUserRepository`)
+- External service interfaces (`IEmailService`, `IFileStorage`)
+- Use-case services with their interfaces (`IOrderService` + `OrderService`)
+- DTOs / request+response records used at service boundaries
+- Validators (FluentValidation)
+- Mapping helpers
+
+## What does NOT belong here
+- EF Core, HttpClient, or any I/O implementation
+- Controllers or HTTP concepts
+- `DbContext` — that lives in Persistence
+
+## Structure
+```
+src/{{ service_name }}.Application/
+  Interfaces/      ← IRepository<T>, IEmailService, etc.
+  Services/        ← IOrderService + OrderService (use-case orchestration)
+  DTOs/            ← request/response records
+  Validators/      ← FluentValidation AbstractValidator<T>
+```
+
+## Service conventions
+```csharp
+// Interface — defines the contract
+public interface IOrderService
+{
+    Task<Result<OrderDto>> GetAsync(Guid id, CancellationToken ct);
+    Task<Result<OrderDto>> CreateAsync(CreateOrderRequest request, CancellationToken ct);
+}
+
+// Implementation — orchestrates domain + repository
+public class OrderService(IOrderRepository repository) : IOrderService
+{
+    public async Task<Result<OrderDto>> GetAsync(Guid id, CancellationToken ct)
+    {
+        var order = await repository.GetByIdAsync(id, ct);
+        return order is null
+            ? Result<OrderDto>.Fail($"Order {id} not found")
+            : Result<OrderDto>.Ok(order.ToDto());
+    }
+}
+```
+
+## Repository interface conventions
+```csharp
+public interface IOrderRepository
+{
+    Task<Order?> GetByIdAsync(Guid id, CancellationToken ct);
+    Task<IReadOnlyList<Order>> ListAsync(CancellationToken ct);
+    Task AddAsync(Order order, CancellationToken ct);
+    Task SaveChangesAsync(CancellationToken ct);
+}
+```
+
+## Result<T> — always use for fallible operations
+```csharp
+public readonly record struct Result<T>
+{
+    public bool IsSuccess { get; }
+    public T? Value { get; }
+    public string? Error { get; }
+    private Result(T value) { IsSuccess = true; Value = value; }
+    private Result(string error) { IsSuccess = false; Error = error; }
+    public static Result<T> Ok(T value) => new(value);
+    public static Result<T> Fail(string error) => new(error);
+}
+```
+
+## Rules
+- Return `Result<T>` for any operation with a meaningful failure mode
+- Services inject only interfaces defined in `Application/Interfaces/`
+- No static methods — everything via injected interfaces
+- Methods under 15 lines; extract named helpers for longer logic

@@ -1,0 +1,166 @@
+#!/usr/bin/env bash
+# Pre-commit quality gates:
+#   1. Pinned Semgrep rules on staged orchestrator/*.cs and factory/*.py
+#   2. Ruff syntax and pyflakes (E9, F) on staged *.py
+#   3. Lizard cyclomatic complexity (CCN <= 15) on staged non-test *.py, *.cs, *.ts, *.tsx
+#   4. Module size gate (> 200 lines blocks new modules, warns on modified)
+# Break-glass (Semgrep only): SKIP_SEMGREP=1 git commit ...
+
+set -euo pipefail
+
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root"
+
+# Worktrees do not host their own .venv; resolve common-dir parent as well so
+# commits inside a worktree still pick up the repo virtualenv before PATH.
+common_git_dir="$(git rev-parse --git-common-dir)"
+case "$common_git_dir" in
+    /*) ;;
+    *) common_git_dir="$repo_root/$common_git_dir" ;;
+esac
+main_root="$(cd "$(dirname "$common_git_dir")" && pwd)"
+
+resolve_tool() {
+    local name="$1"
+    if [ -x "$repo_root/.venv/bin/$name" ]; then
+        printf '%s\n' "$repo_root/.venv/bin/$name"
+    elif [ -x "$main_root/.venv/bin/$name" ]; then
+        printf '%s\n' "$main_root/.venv/bin/$name"
+    else
+        command -v "$name" || true
+    fi
+}
+
+is_non_test_source() {
+    local lower
+    lower="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+    case "$lower" in
+        *.py|*.cs|*.ts|*.tsx) ;;
+        *) return 1 ;;
+    esac
+    case "$lower" in
+        *.test.ts|*.test.tsx|*.spec.ts|*.spec.tsx) return 1 ;;
+    esac
+    case "/$lower" in
+        */tests/*|*/__tests__/*|*/characterization/*|*/e2e/*|*/migrations/*|*/migrations.cs|*/.venv/*|*/venv/*|*/node_modules/*|*/dist/*|*/coverage/*|*/.worktrees/*|*/worktrees/*|*/factory/stacks/*/scaffold/*)
+            return 1 ;;
+    esac
+    return 0
+}
+
+staged_acm=()
+while IFS= read -r path; do
+    [ -n "$path" ] && staged_acm+=("$path")
+done < <(git diff --cached --name-only --diff-filter=ACM)
+
+staged_added=()
+while IFS= read -r path; do
+    [ -n "$path" ] && staged_added+=("$path")
+done < <(git diff --cached --name-only --diff-filter=A)
+
+staged_modified=()
+while IFS= read -r path; do
+    [ -n "$path" ] && staged_modified+=("$path")
+done < <(git diff --cached --name-only --diff-filter=M)
+
+status=0
+
+# ── 1. Semgrep (break-glass only via SKIP_SEMGREP=1) ──────────────────────────
+if [ -n "${SKIP_SEMGREP:-}" ]; then
+    echo "[pre-commit] SKIP_SEMGREP set — skipping semgrep gate only" >&2
+else
+    # Runs the version pinned in .semgrep/VERSION (the one CI installs); the
+    # launcher fails loudly, naming both versions, if no matching semgrep exists.
+    semgrep_pinned="$repo_root/scripts/semgrep-pinned.sh"
+    orch_files=()
+    factory_files=()
+    for f in ${staged_acm[@]+"${staged_acm[@]}"}; do
+        case "$f" in
+            orchestrator/*.cs) orch_files+=("$f") ;;
+            factory/*.py) factory_files+=("$f") ;;
+        esac
+    done
+
+    if [ ${#orch_files[@]} -gt 0 ]; then
+        echo "[pre-commit] semgrep → orchestrator (${#orch_files[@]} files)"
+        "$semgrep_pinned" scan --config .semgrep/orchestrator/ --error --quiet "${orch_files[@]}" || status=1
+    fi
+
+    if [ ${#factory_files[@]} -gt 0 ]; then
+        echo "[pre-commit] semgrep → factory (${#factory_files[@]} files)"
+        "$semgrep_pinned" scan --config .semgrep/factory/ --error --quiet "${factory_files[@]}" || status=1
+    fi
+
+    if [ "$status" -ne 0 ]; then
+        echo "[pre-commit] semgrep violations found — fix or set SKIP_SEMGREP=1 (break-glass only)" >&2
+    fi
+fi
+
+# ── 2. Ruff E9 + F on staged *.py ─────────────────────────────────────────────
+py_files=()
+for f in ${staged_acm[@]+"${staged_acm[@]}"}; do
+    case "$f" in
+        *.py) py_files+=("$f") ;;
+    esac
+done
+
+if [ ${#py_files[@]} -gt 0 ]; then
+    ruff_bin="$(resolve_tool ruff)"
+    if [ -z "$ruff_bin" ]; then
+        echo "[pre-commit] ruff not found in .venv/bin or PATH — cannot run E9/F gate" >&2
+        status=1
+    else
+        echo "[pre-commit] ruff E9,F → ${#py_files[@]} files"
+        "$ruff_bin" check --force-exclude --config "$repo_root/ruff.toml" --select E9,F "${py_files[@]}" || status=1
+    fi
+fi
+
+# ── 3. Lizard CCN <= 15 on staged non-test *.py and *.cs ──────────────────────
+lizard_files=()
+for f in ${staged_acm[@]+"${staged_acm[@]}"}; do
+    if is_non_test_source "$f"; then
+        lizard_files+=("$f")
+    fi
+done
+
+if [ ${#lizard_files[@]} -gt 0 ]; then
+    lizard_bin="$(resolve_tool lizard)"
+    if [ -z "$lizard_bin" ]; then
+        echo "[pre-commit] lizard not found in .venv/bin or PATH — cannot run complexity gate" >&2
+        status=1
+    else
+        echo "[pre-commit] lizard CCN<=15 → ${#lizard_files[@]} files"
+        "$lizard_bin" -C 15 -W "$repo_root/.lizard-whitelist.txt" -w "${lizard_files[@]}" || status=1
+    fi
+fi
+
+# ── 4. Module size gate (> 200 lines blocks new, warns on modified) ───────────
+new_sources=()
+for f in ${staged_added[@]+"${staged_added[@]}"}; do
+    if is_non_test_source "$f"; then
+        new_sources+=("$f")
+    fi
+done
+
+mod_sources=()
+for f in ${staged_modified[@]+"${staged_modified[@]}"}; do
+    if is_non_test_source "$f"; then
+        mod_sources+=("$f")
+    fi
+done
+
+if [ ${#new_sources[@]} -gt 0 ] || [ ${#mod_sources[@]} -gt 0 ]; then
+    python_bin="$(resolve_tool python)"
+    [ -z "$python_bin" ] && python_bin="$(resolve_tool python3)"
+    if [ -z "$python_bin" ]; then
+        echo "[pre-commit] python not found in .venv/bin or PATH — cannot run module size gate" >&2
+        status=1
+    else
+        size_args=(--root "$repo_root")
+        [ ${#new_sources[@]} -gt 0 ] && size_args+=(--new-files "${new_sources[@]}")
+        [ ${#mod_sources[@]} -gt 0 ] && size_args+=(--modified-files "${mod_sources[@]}")
+        "$python_bin" "$repo_root/scripts/gates/check_module_size.py" "${size_args[@]}" || status=1
+    fi
+fi
+
+exit "$status"

@@ -1,0 +1,28 @@
+{
+  "content_hash": "1940a01f67e38c47e70854a485745159e1a8fd377867820d979d139498b345ac",
+  "description": "Sends a workflow_dispatch event to GitHub Actions for a repo and workflow file. Use when a deploy or pipeline lives in a GitHub workflow. Do not use to wait for the run to finish (wait_for_github_workflow does that).",
+  "function_ref": "factory.catalog_nodes.start_github_workflow.NODE_IMPL.run",
+  "gate_policy": null,
+  "history": {
+    "1": "1940a01f67e38c47e70854a485745159e1a8fd377867820d979d139498b345ac"
+  },
+  "name": "start_github_workflow",
+  "node_type": "action",
+  "operation_summary": "",
+  "reads": [],
+  "required_secrets": [
+    {
+      "name": "GITHUB_TOKEN",
+      "required": true,
+      "scope_kind": "project"
+    }
+  ],
+  "tags": [
+    "deploy"
+  ],
+  "title": "Start GitHub workflow",
+  "version": 1,
+  "writes": [
+    "workflow_run_id"
+  ]
+}

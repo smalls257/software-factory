@@ -1,0 +1,40 @@
+orchestrator/src/**/bin/
+orchestrator/src/**/obj/
+factory/.venv/
+factory/__pycache__/
+**/__pycache__/
+**/*.pyc
+frontend/.next/
+frontend/node_modules/
+
+# Repo-root context exclusions for factory/docker/Dockerfile.worker and any future
+# root-context build. Per-subdir Dockerfiles use their own context and aren't
+# affected.
+.git/
+.worktrees/
+docs/
+frontend/
+orchestrator/
+
+# ── Secrets never enter an image ────────────────────────────────────────────
+# Every Dockerfile here COPYs source trees (COPY factory/, COPY . .), and an
+# image layer is readable by whatever runs in it -- including a sandboxed agent
+# (security sweep F-01). Keep this block identical in every context's
+# .dockerignore; scripts/tests/test_docker_contexts_exclude_secrets.py builds each
+# context for real and fails if any of these reach it.
+# Patterns are relative to the context root, so `**/` is what reaches nested dirs.
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+# Worker secret values: the default path is outside the tree; this is the backstop.
+**/worker-secrets.env
+**/*.key
+**/*.p12
+**/*.pfx
+**/id_rsa*
+**/id_ed25519*
+**/*.bak*
+
+# Local developer tool config (Claude Code settings, permissions) is not part of any image.
+**/.claude/

@@ -1,0 +1,83 @@
+; SF-CORE-R001 — composition-core purity, as an IMPORT-GRAPH contract.
+;
+; Violation prevented: Infected Core. Buffer demands the core pass the Airplane
+; Test — it must run and reason correctly with no network. If factory.composition
+; imports temporalio directly it can never be unit-tested without the cluster and
+; can never be swapped onto a second runtime, which silently rebuilds the
+; two-runner split Phase 3 exists to kill.
+;
+; That name is what makes this an import-linter contract and NOT a semgrep rule.
+; A text matcher sees only the import lines in the file in front of it.
+; import-linter follows TRANSITIVE chains: composition -> helper -> db -> asyncpg
+; is exactly how an Infected Core actually forms, one innocent hop at a time, and
+; it is structurally invisible to semgrep.
+;
+; ── THE ONE FLAG THIS ALL DEPENDS ON ─────────────────────────────────────────
+; include_external_packages = True
+;
+; WITHOUT it, import-linter checks only INTERNAL modules and silently ignores
+; every external package named below — temporalio, docker, asyncpg, redis, httpx.
+; The contract then passes forever while the core imports the entire runtime: an
+; Airplane Test that never flies. It is the single highest-risk line in this file.
+;
+; ── STATUS ───────────────────────────────────────────────────────────────────
+; factory.composition does not exist yet. import-linter errors on an unresolvable
+; source module rather than passing vacuously, which is the correct behavior — so
+; CI runs `lint-imports` ONLY when factory/composition/ is present, and the
+; contract therefore arms itself in the same PR that scaffolds the package.
+; There is no window in which the core accumulates violations before its purity
+; gate arrives. See scripts/gates/check_seam_caps.py for the same self-arming
+; pattern applied to the seam's size cap.
+;
+; To use: pip install import-linter && lint-imports
+
+[importlinter]
+root_packages =
+    factory
+include_external_packages = True
+
+[importlinter:contract:composition-core-is-substrate-free]
+name = Composition core is substrate-free (Airplane Test)
+type = forbidden
+source_modules =
+    factory.composition
+forbidden_modules =
+    temporalio
+    docker
+    asyncpg
+    redis
+    httpx
+    factory.cycle_runner
+    factory.worker_loop
+    factory.node_executor
+    factory.sandbox
+    factory.isolation
+    factory._orchestrator_auth
+    factory._context_service_auth
+; The seam is the ONE module permitted to know both worlds; it is capped at
+; CC 5 / 60 lines by SF-SEAM-R002 so it cannot quietly become the new runtime.
+;
+; NOTE ON WILDCARD SYNTAX: a bare `*` matches only a single-segment module
+; name (import-linter's ModuleExpression: "mypackage.*" = direct children).
+; A real seam import target, e.g. factory.cycle_workflow, is two segments
+; and never matches bare `*` -- this was invisible while the package was
+; vacuous (no seam.py existed to import anything) and turned into a hard
+; `lint-imports` failure ("No matches for ignored import ... -> *") the
+; moment a real seam.py landed with a real import. `**` is import-linter's
+; documented "any depth" wildcard and is what this line always meant.
+ignore_imports =
+    factory.composition.seam -> **
+
+[importlinter:contract:substrate-does-not-reach-into-the-core]
+name = Runtime substrate does not import the composition core
+type = forbidden
+source_modules =
+    factory.node_executor
+    factory.sandbox
+    factory.isolation
+forbidden_modules =
+    factory.composition
+; Dispatch flows core -> substrate through the seam, never the reverse. Without
+; this second contract the dependency could invert and the "core" would become a
+; library the runtime calls into — which is how the substrate ends up owning the
+; composition model again, under a new name.

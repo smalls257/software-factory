@@ -1,0 +1,149 @@
+{
+  "description": "Wait for approval, start a GitHub Actions deploy workflow, wait for it to finish, and check the service's health. Use when a release should go out through a GitHub workflow after a person approves it. Do not use to deploy to a single host without GitHub; use deploy_over_ssh_with_rollback.",
+  "execution_mode": "observer",
+  "graph": {
+    "edges": [
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "error",
+              "op": "is_null"
+            },
+            {
+              "field": "gate_passed",
+              "op": "eq",
+              "value": true
+            }
+          ]
+        },
+        "source": "gate:wait_for_approval@1",
+        "target": "action:start_github_workflow@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "gate:wait_for_approval@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_null"
+        },
+        "source": "action:start_github_workflow@1",
+        "target": "action:wait_for_github_workflow@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "action:start_github_workflow@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_null"
+        },
+        "source": "action:wait_for_github_workflow@1",
+        "target": "action:check_health_url@1"
+      },
+      {
+        "condition": {
+          "field": "error",
+          "op": "is_not_null"
+        },
+        "source": "action:wait_for_github_workflow@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "could_not_run"
+            },
+            {
+              "field": "error",
+              "op": "is_not_null"
+            }
+          ]
+        },
+        "source": "action:check_health_url@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "failed"
+            },
+            {
+              "field": "error",
+              "op": "is_not_null"
+            }
+          ]
+        },
+        "source": "action:check_health_url@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "passed"
+            },
+            {
+              "field": "error",
+              "op": "is_null"
+            }
+          ]
+        },
+        "source": "action:check_health_url@1",
+        "target": "END"
+      },
+      {
+        "condition": {
+          "always": true
+        },
+        "source": "action:ask_for_help@1",
+        "target": "END"
+      }
+    ],
+    "entry_node": "gate:wait_for_approval@1",
+    "nodes": [
+      "gate:wait_for_approval@1",
+      {
+        "params": {
+          "workflow": "${deploy_workflow}"
+        },
+        "ref": "action:start_github_workflow@1"
+      },
+      "action:wait_for_github_workflow@1",
+      {
+        "params": {
+          "url": "${prod_health_url}"
+        },
+        "ref": "action:check_health_url@1"
+      },
+      "action:ask_for_help@1"
+    ]
+  },
+  "name": "run_github_deploy",
+  "outputs": [
+    "gate_passed",
+    "error"
+  ],
+  "params": {},
+  "title": "Run a GitHub deploy",
+  "version": 2
+}

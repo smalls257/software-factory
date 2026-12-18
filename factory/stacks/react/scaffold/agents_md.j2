@@ -1,0 +1,33 @@
+# AGENTS.md — {{ repo }}
+
+## Stack
+- Language: TypeScript (strict)
+- Framework: React 19, built with Vite
+- Tests: Vitest and Testing Library
+
+## Commands
+- Run: `npm run dev`
+- Test: `npm test`
+- Build and type check: `npm run build`
+
+## Project structure
+```
+src/
+  api/          ← one module per backend resource; the only place that calls fetch
+  components/   ← one component per file
+  hooks/        ← state and data loading
+  App.tsx       ← page layout only
+  styles.css    ← all styles; plain CSS with custom properties
+tests/          ← one test file per component, hook or api module
+```
+
+## Rules
+1. Call the backend through `/api/...`. The dev server and nginx both strip `/api` and forward the rest.
+2. Components get data through props or a hook. They never call `fetch`.
+3. Every input has a label, every button has a name, and errors are shown to the user in a `role="alert"`.
+4. Props are explicitly typed. No `any`.
+5. `npm run build` and `npm test` must exit 0 before you finish.
+
+## Boundaries
+- Do not modify `.github/`, `Dockerfile`, `docker-compose.yml` or `nginx.conf.template`.
+- Do not add npm packages without explicit instruction.

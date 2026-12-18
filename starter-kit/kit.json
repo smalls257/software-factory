@@ -1,0 +1,30 @@
+{
+  "name": "software-factory-starter-kit",
+  "version": "0.1.0",
+  "namespace": "local",
+  "requires_actions": {
+    "ask_for_help": 1,
+    "build_docker_image": 2,
+    "check_dotnet": 1,
+    "check_go": 1,
+    "check_health_url": 1,
+    "check_python": 1,
+    "check_typescript": 1,
+    "commit_and_push": 1,
+    "confirm_stack": 1,
+    "deploy_over_ssh": 1,
+    "deploy_to_local_docker": 1,
+    "merge_pull_request": 3,
+    "open_issue": 1,
+    "open_pull_request": 1,
+    "post_review_verdict": 1,
+    "publish_failed_work": 1,
+    "request_rework": 3,
+    "rollback_local_docker": 1,
+    "rollback_over_ssh": 1,
+    "score_pull_request_risk": 1,
+    "start_github_workflow": 1,
+    "wait_for_approval": 1,
+    "wait_for_github_workflow": 1
+  }
+}

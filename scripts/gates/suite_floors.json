@@ -1,0 +1,8 @@
+{
+  "factory": {"min_passed": 1500, "max_skipped": 1},
+  "context-service": {"min_passed": 470, "max_skipped": 0},
+  "sdk": {"min_passed": 160, "max_skipped": 0},
+  "guardrails": {"min_passed": 120, "max_skipped": 8},
+  "orchestrator-unit": {"min_passed": 750, "max_skipped": 5},
+  "check-fixtures": {"min_passed": 12, "max_skipped": 0}
+}

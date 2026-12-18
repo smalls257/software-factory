@@ -1,0 +1,77 @@
+# SF-MIG-R001 — New migrations: scoped identity, real provenance.
+#
+# TWO names doing distinct work.
+#
+# Distributed Monolith, at the data layer: bare-name identity means one global
+# namespace shared across every team's registry, so correctness depends on
+# shared mutable identity. That name dictates gating the SCHEMA — where the
+# coupling is actually created — rather than the get_by_name call sites, which
+# are symptoms.
+#
+# Forensic Coding: `author TEXT NOT NULL DEFAULT ''` manufactures rows whose
+# origin must be reverse-engineered from ops logs. That name dictates attacking
+# the DEFAULT clause specifically, because the default is the thing that lets a
+# writer omit provenance without noticing.
+#
+# LOAD-BEARING PATTERN FIX: every real instance in this repo uses the INLINE
+# column form, so a `UNIQUE\s*\(\s*name\s*\)` pattern — the obvious one — matches
+# ZERO of the seven defects it was written for. Three patterns are required:
+#   (a) inline column       name TEXT UNIQUE
+#   (b) table constraint    UNIQUE (name)
+#   (c) unique index        CREATE UNIQUE INDEX ... (name)
+# (c) closes the native evasion route: this repo already idiomatically uses
+# CREATE UNIQUE INDEX in migrations 005, 024 and 031.
+#
+# LANDING MODE: changed_files_only, via `--baseline-commit`. Schema history is
+# immutable: the 7 bare-name and 6 empty-author migrations already in the tree
+# can never be "fixed", so a full-tree scan would be permanently red and would
+# teach bypass on day one. Diff-scoping is not a weakening here — it is the only
+# scope in which the rule is meaningful.
+#
+# languages: [generic] — .sql has no semgrep parser; generic mode is regex over
+# the raw text, which is why every pattern below is written as pattern-regex.
+rules:
+  - id: SF-MIG-R001-bare-name-identity
+    pattern-either:
+      # (a) inline column form — the shape every real instance in this repo uses.
+      - pattern-regex: '(?i)\bname\s+(TEXT|VARCHAR\s*\([0-9]+\)|VARCHAR)\b[^,\n]*\bUNIQUE\b'
+      # (b) table-level constraint on `name` alone. A composite such as
+      #     UNIQUE (project_id, name) is COMPLIANT and must not match.
+      - pattern-regex: '(?i)\bUNIQUE\s*\(\s*name\s*\)'
+      # (c) unique index on `name` alone — the idiomatic evasion route here.
+      - pattern-regex: '(?i)CREATE\s+UNIQUE\s+INDEX\s+[^;(]*\(\s*name\s*\)'
+    paths:
+      include:
+        - "context-service/migrations/"
+        - "orchestrator/src/FactoryOrchestrator.Infrastructure/Persistence/Migrations.cs"
+    message: >-
+      SF-MIG-R001: this migration makes a BARE NAME the identity of a row. On a
+      platform where teams create and share their own Loops, a global UNIQUE(name)
+      is one namespace every team must agree on — correctness starts depending on
+      shared mutable identity, and renaming becomes a cross-team migration.
+      Use a surrogate id as the identity and scope the human-facing uniqueness:
+      `UNIQUE (project_id, name)` or `UNIQUE (namespace_id, name)`.
+      Copy the shape from context-service/migrations/027_project_loops.sql, which
+      already does this correctly. NOTE: touching migrations/ also requires the
+      `substrate-change` label (SF-SUBSTRATE-R001) — the two gates are
+      complementary: one asks whether you may touch this layer, this one asks
+      whether the schema you are adding is sound.
+    languages: [generic]
+    severity: ERROR
+
+  - id: SF-MIG-R001-anonymous-provenance
+    pattern-regex: "(?i)\\b(author|created_by|updated_by|owner)\\s+(TEXT|VARCHAR\\s*\\([0-9]+\\))\\s+NOT\\s+NULL\\s+DEFAULT\\s+''"
+    paths:
+      include:
+        - "context-service/migrations/"
+        - "orchestrator/src/FactoryOrchestrator.Infrastructure/Persistence/Migrations.cs"
+    message: >-
+      SF-MIG-R001: a provenance column defaults to the empty string, so a writer
+      can omit authorship and still succeed. The rows that result have an origin
+      nobody can recover from the data — it has to be reverse-engineered from ops
+      logs, if those still exist. On a platform where teams SHARE what they build,
+      "who published this" is not decoration.
+      Drop the DEFAULT and let the write fail without an author, or make the
+      column nullable so "unknown" is explicit rather than forged as ''.
+    languages: [generic]
+    severity: ERROR

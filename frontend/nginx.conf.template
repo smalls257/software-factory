@@ -1,0 +1,99 @@
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    '' close;
+}
+
+# Same-origin check for browsers. A page on another site cannot read our responses, but it can still
+# send writes (a bodyless form POST needs no preflight) and open WebSockets, so those must prove they
+# come from Studio itself. The origin must equal the Host nginx already accepted; the scheme is not
+# compared because TLS, when present, ends in front of this proxy.
+map "$http_origin|$http_host" $origin_state {
+    default foreign;
+    "~^\|" absent;
+    "~^https?://(?<o>[^|]+)\|\k<o>$" same;
+}
+
+map "$http_referer|$http_host" $referer_state {
+    default foreign;
+    "~^\|" absent;
+    "~^https?://(?<r>[^/|]+)(/[^|]*)?\|\k<r>$" same;
+}
+
+map "$request_method|$http_upgrade" $request_kind {
+    default write;
+    "~^(GET|HEAD|OPTIONS)\|$" read;
+}
+
+# Reads may omit Origin (address-bar navigation, curl). Writes and upgrades must carry a Studio Origin,
+# or a Studio Referer when the browser withheld Origin.
+map "$origin_state|$referer_state|$request_kind" $request_allowed {
+    default 0;
+    "~^same\|" 1;
+    "~^absent\|same\|" 1;
+    "~^absent\|[a-z]+\|read$" 1;
+}
+
+# Any Host we do not name (a DNS-rebinding page, a bare IP on the LAN) lands here and is dropped.
+server {
+    listen 3000 default_server;
+    server_name _;
+    return 444;
+}
+
+server {
+    listen 3000;
+    server_name localhost 127.0.0.1 [::1] ${FACTORY_EXTRA_NGINX_HOSTS};
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # A name written directly in proxy_pass is looked up once, at startup, so recreating the
+    # orchestrator left every call failing until nginx restarted. A variable is looked up as used.
+    resolver 127.0.0.11 valid=5s;
+    set $orchestrator orchestrator:8080;
+    set $context_service context-service:8090;
+
+    # This proxy holds no API key. The services decide who the caller is (see their caller-identity
+    # seam); the Origin and Host the browser sent are passed through untouched so they can.
+    location = /health {
+        proxy_pass http://$orchestrator;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+    }
+
+    location /api/ {
+        if ($request_allowed = 0) { return 403; }
+        proxy_pass http://$orchestrator;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Api-Key "";
+    }
+
+    location /hubs/ {
+        if ($request_allowed = 0) { return 403; }
+        proxy_pass http://$orchestrator;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Api-Key "";
+    }
+
+    location /context-api/ {
+        if ($request_allowed = 0) { return 403; }
+        rewrite ^/context-api/(.*)$ /$1 break;
+        proxy_pass http://$context_service;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Api-Key "";
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

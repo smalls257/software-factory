@@ -1,0 +1,4 @@
+ALTER TABLE catalog_nodes
+    ADD COLUMN IF NOT EXISTS tool_assignments JSONB NOT NULL DEFAULT '[]',
+    ADD COLUMN IF NOT EXISTS operation_summary TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS source_code TEXT;

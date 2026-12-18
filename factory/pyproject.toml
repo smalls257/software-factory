@@ -1,0 +1,58 @@
+[project]
+name = "software-factory"
+version = "0.1.0"
+description = "Autonomous software factory — HTTPS cycle worker with PI agents"
+requires-python = ">=3.11"
+dependencies = [
+    "langfuse>=2.0.0",
+    "pydantic>=2.0.0",
+    "httpx>=0.27.0",
+    "PyJWT>=2.15.1",
+    "cryptography>=42.0.0",
+    "redis>=5.0",
+    # 2.x renamed FastMCP and breaks every server under mcp_servers/. The Dockerfiles pin the exact version in docker/mcp-runtime-requirements.txt; 1.30.0 is the first release past the advisories in security sweep F-18.
+    "mcp[cli]>=1.30.0,<2",
+    "rich>=13.0",
+    "jinja2>=3.0",
+    "pyyaml>=6.0",
+    "anyio>=4.0",
+    "psutil>=5.9",
+    "lizard>=1.17",
+    "multimetric>=1.0",
+    # multimetric accepts chardet <8, but requests (via langfuse) only
+    # supports chardet <6 and warns on every import otherwise.
+    # 5.2 is the only line both accept; lift this when requests widens.
+    "chardet>=5.2,<6",
+    "paramiko>=3.4",
+    # mcp[cli] pulls typer, whose 0.24 line requires click>=8.2.1; an older
+    # click (held back by semgrep <1.171 in dev envs) breaks that contract.
+    "click>=8.2.1",
+    "factory-sdk",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "pytest-httpx>=0.21.0",
+    "respx>=0.21.0",
+    "pytest-timeout>=2.4.0",
+]
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["factory*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+markers = [
+    "integration: requires external services (PI subprocess or the factory docker-compose stack); skipped unless prerequisites are available",
+    "check_fixture: runs real toolchains against fixture projects; excluded from the unit suite",
+]
+# Fixture repos contain test files for the fake repo under test, not for this project.
+# norecursedirs matches a folder's name anywhere, so a name here also hides tests/<name>/.
+norecursedirs = ["fixtures", "stacks", "schemas"]
+testpaths = ["tests"]

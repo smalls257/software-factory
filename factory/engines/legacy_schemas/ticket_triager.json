@@ -1,0 +1,64 @@
+{
+  "type": "object",
+  "required": [
+    "status",
+    "summary",
+    "in_scope",
+    "out_of_scope",
+    "affected_files",
+    "open_questions"
+  ],
+  "properties": {
+    "status": {
+      "description": "ready: the approver has enough to decide. cannot_proceed: the ticket or repository cannot be understood.",
+      "anyOf": [
+        {
+          "const": "ready",
+          "type": "string"
+        },
+        {
+          "const": "cannot_proceed",
+          "type": "string"
+        }
+      ]
+    },
+    "summary": {
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "What will change and for whom, in 2-4 plain sentences.",
+      "type": "string"
+    },
+    "in_scope": {
+      "description": "Each result the work must deliver.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "out_of_scope": {
+      "description": "Nearby work the ticket does not ask for.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "affected_files": {
+      "description": "Files expected to change, relative to the repository root.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "open_questions": {
+      "description": "Questions only a person can answer.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "blocker": {
+      "description": "Why triage was impossible. Only with cannot_proceed.",
+      "type": "string"
+    }
+  }
+}

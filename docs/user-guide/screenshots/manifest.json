@@ -1,0 +1,226 @@
+{
+  "generatedAt": "2026-12-18T06:40:06.118Z",
+  "viewport": {
+    "width": 1440,
+    "height": 920,
+    "deviceScaleFactor": 2
+  },
+  "screenshots": [
+    {
+      "filename": "01-sessions-needs-your-decision.png",
+      "title": "Sessions: Needs Your Decision, Fleet Pulse and Run History",
+      "caption": "Each Needs Your Decision row shows a short title, the linked repository issue, its age, how long it ran and a short run id. The small i beside the group heading explains what lands here.",
+      "url": "http://localhost:3000/sessions",
+      "workspace": "sessions",
+      "bytes": 499154
+    },
+    {
+      "filename": "01b-fleet-pulse-details.png",
+      "title": "Fleet Pulse Details: One Row per Loop Agent",
+      "caption": "The Details table lists each loop agent with its Invocations, how many were Autonomous, Manual or Unknown, and its Steps Completed and Steps Failed.",
+      "url": "http://localhost:3000/sessions",
+      "workspace": "sessions",
+      "bytes": 493795
+    },
+    {
+      "filename": "02-run-drawer-steps.png",
+      "title": "Run Drawer: Header, Recovery Actions and Execution Steps",
+      "caption": "Opening a run shows its status, repository and loop, the recovery buttons, and Execution Steps with per-step duration, outcome and an Open Trace link.",
+      "url": "http://localhost:3000/sessions?run=13ef91f3-c857-4012-9e0d-6a176bb7825d",
+      "workspace": "sessions",
+      "bytes": 803135
+    },
+    {
+      "filename": "02b-run-drawer-loop-recipe.png",
+      "title": "Run Drawer: Loop Recipe, Recipe Comparison and Execution Cycles",
+      "caption": "The Loop Recipe card names the loop, its version and node count, and opens it in Studio. Compare Recipe With Another Run shows what differs between two runs; Execution Cycles lists each cycle with its State JSON.",
+      "url": "http://localhost:3000/sessions?run=13ef91f3-c857-4012-9e0d-6a176bb7825d",
+      "workspace": "sessions",
+      "bytes": 821515
+    },
+    {
+      "filename": "02c-run-log-history.png",
+      "title": "Run Log History with Cycle, Step and Stream Filters",
+      "caption": "A finished run shows Run Log History (a running one shows Live Run Logs). Filter by Cycle, Step or Stream, search to highlight matches, and read agent, tool and system lines in different colors.",
+      "url": "http://localhost:3000/sessions?run=13ef91f3-c857-4012-9e0d-6a176bb7825d",
+      "workspace": "sessions",
+      "bytes": 780105
+    },
+    {
+      "filename": "02d-run-log-popout.png",
+      "title": "Pop Out: Run Logs at Full Size",
+      "caption": "Pop out opens the logs in a large window with search, previous and next match, and Copy. JSON panes elsewhere in the app have the same Pop out button.",
+      "url": "http://localhost:3000/sessions?run=13ef91f3-c857-4012-9e0d-6a176bb7825d",
+      "workspace": "sessions",
+      "bytes": 106405
+    },
+    {
+      "filename": "03-submit-run-modal.png",
+      "title": "Submit Run: Issue Picker Fills the Title and Description",
+      "caption": "The wide Submit Run window lets you pick an open issue to prefill the title and description, shows links to the GitHub or Jira issue, and lists each loop at its newest published version. It is closed without submitting.",
+      "url": "http://localhost:3000/sessions",
+      "workspace": "sessions",
+      "bytes": 425029
+    },
+    {
+      "filename": "04-command-palette.png",
+      "title": "Command Palette (⌘K) Instant Jump",
+      "caption": "The palette searches projects, agents, loops and attention items from anywhere in the app.",
+      "url": "http://localhost:3000/sessions",
+      "workspace": "sessions",
+      "bytes": 450108
+    },
+    {
+      "filename": "05-assistant-chat.png",
+      "title": "Assistant Drawer Scoped to the Active Project",
+      "caption": "The Assistant & Terminal drawer opens beside any screen. Choose whether chat runs in the container or on your workstation (Local Host CLI). No message is sent in this capture.",
+      "url": "http://localhost:3000/sessions",
+      "workspace": "sessions",
+      "bytes": 476792
+    },
+    {
+      "filename": "07-studio-macro-pipeline.png",
+      "title": "Studio: Macro Lifecycle View with the Navigation Rail Collapsed",
+      "caption": "A macro loop lays out its stages left to right. The « button collapsed the left rail to make room, and the side panels can be resized by dragging their edges.",
+      "url": "http://localhost:3000/studio",
+      "workspace": "studio",
+      "bytes": 453094
+    },
+    {
+      "filename": "08-studio-loop-canvas.png",
+      "title": "Studio Loop Canvas: Top-Down Flowchart with Failure Routes on Each Card",
+      "caption": "Steps flow from top to bottom. Each node card lists where a failure goes (\"on error → …\"), and one condition chip sits above each step it leads into.",
+      "url": "http://localhost:3000/studio?loop=build_feature",
+      "workspace": "studio",
+      "bytes": 760519
+    },
+    {
+      "filename": "08b-studio-failure-lines-and-key.png",
+      "title": "Failure Lines Shown, with the Line Key Open",
+      "caption": "Show failure lines draws the failure routes. The Line key explains grey (after success), red (on failure), amber (when a state field matches) and dashed (loops back to an earlier step). Scrolling pans the canvas; Auto-arrange tidies the layout.",
+      "url": "http://localhost:3000/studio?loop=build_feature",
+      "workspace": "studio",
+      "bytes": 788891
+    },
+    {
+      "filename": "09-studio-python-sdk.png",
+      "title": "Python View of a Loop",
+      "caption": "The Python SDK tab shows the same loop as code. Publish to Registry and Publish + Open Git PR are not pressed in this capture because they save a new version first.",
+      "url": "http://localhost:3000/studio?loop=build_feature",
+      "workspace": "studio",
+      "bytes": 504911
+    },
+    {
+      "filename": "10-studio-state-fields-drawer.png",
+      "title": "State Fields Drawer",
+      "caption": "Every field a node may read or write is registered here with a type and a description, so unknown-field mistakes are caught before a run.",
+      "url": "http://localhost:3000/studio?loop=build_feature",
+      "workspace": "studio",
+      "bytes": 659988
+    },
+    {
+      "filename": "11-studio-agent-builder.png",
+      "title": "Agent Builder with Info Tips",
+      "caption": "An agent defines its provider, model, workspace access, retries, read-only paths and output contract. Small i tips explain the less obvious headings.",
+      "url": "http://localhost:3000/studio?loop=build_feature",
+      "workspace": "studio",
+      "bytes": 440061
+    },
+    {
+      "filename": "12-studio-context-preview.png",
+      "title": "Preview Compiled Context Drawer",
+      "caption": "The drawer holds the runtime profile and the inputs for a dry-run context preview. The Compile button is not pressed in this capture.",
+      "url": "http://localhost:3000/studio?loop=build_feature",
+      "workspace": "studio",
+      "bytes": 461326
+    },
+    {
+      "filename": "13-studio-tools-action-nodes.png",
+      "title": "Tools and Action Nodes Catalog",
+      "caption": "Each catalog node names the Git function it runs, the state fields it reads and writes, and what happens when a gate cannot decide.",
+      "url": "http://localhost:3000/studio?loop=build_feature",
+      "workspace": "studio",
+      "bytes": 462566
+    },
+    {
+      "filename": "20-studio-dark-theme.png",
+      "title": "Dark Theme",
+      "caption": "Dark Mode in the left rail switches the whole app to a low-glare palette. The choice is remembered in this browser only.",
+      "url": "http://localhost:3000/studio?loop=build_feature",
+      "workspace": "studio",
+      "bytes": 576539
+    },
+    {
+      "filename": "14-intake-project-scope.png",
+      "title": "Project Scope and Intake",
+      "caption": "A project attaches one or more GitHub repositories, shows a codebase quality snapshot, and sets the default loop and ${slot} values that its runs inherit.",
+      "url": "http://localhost:3000/intake",
+      "workspace": "intake",
+      "bytes": 385789
+    },
+    {
+      "filename": "15-intake-agents-md-guardrail-studio.png",
+      "title": "AGENTS.md Guardrail Studio",
+      "caption": "The studio loads the repository AGENTS.md so you can read or edit the rules before opening a pull request. It is closed here without opening one.",
+      "url": "http://localhost:3000/intake",
+      "workspace": "intake",
+      "bytes": 373917
+    },
+    {
+      "filename": "16a-intake-work-items.png",
+      "title": "All Issues from GitHub and Jira",
+      "caption": "Open issues from the attached repositories in one table, each with a New Session button that starts a run for it.",
+      "url": "http://localhost:3000/intake",
+      "workspace": "intake",
+      "bytes": 177291
+    },
+    {
+      "filename": "16b-intake-cicd-actions.png",
+      "title": "CI/CD and Cloud Deploys",
+      "caption": "Pick a repository, workflow file and branch to review or dispatch GitHub Actions workflows.",
+      "url": "http://localhost:3000/intake",
+      "workspace": "intake",
+      "bytes": 212500
+    },
+    {
+      "filename": "17-intake-automation-triggers.png",
+      "title": "Automation Triggers",
+      "caption": "A trigger starts a session by itself when an event happens. Choose the event, the loop and repository, whether a person must approve each start, and how overlapping events are handled.",
+      "url": "http://localhost:3000/intake",
+      "workspace": "intake",
+      "bytes": 260746
+    },
+    {
+      "filename": "18a-registry-mcp-servers.png",
+      "title": "Org Registry: MCP Servers Explain Why They Are Not Ready",
+      "caption": "A server that cannot run yet says why under Needs setup. Servers you add yourself also get an Edit button; built-in ones are managed by the platform.",
+      "url": "http://localhost:3000/registry",
+      "workspace": "registry",
+      "bytes": 305031
+    },
+    {
+      "filename": "18b-registry-memories.png",
+      "title": "Org Registry: Memories",
+      "caption": "The Memories tab opens on recent memories. Search by meaning, filter by type, and pin a new memory with a scope and a confidence.",
+      "url": "http://localhost:3000/registry",
+      "workspace": "registry",
+      "bytes": 238301
+    },
+    {
+      "filename": "19-settings.png",
+      "title": "Settings: GitHub, Tracing, Host CLI, Providers and Sandbox Defaults",
+      "caption": "One page for GitHub credentials, Langfuse tracing, the Local Host CLI bridge, model providers, and default sandbox and cloud settings.",
+      "url": "http://localhost:3000/settings",
+      "workspace": "settings",
+      "bytes": 566896
+    },
+    {
+      "filename": "21-langfuse-sign-in.png",
+      "title": "Tracing UI (Langfuse) Sign-In",
+      "caption": "Open Trace links lead to the tracing UI on port 3002. Sign in there to read prompts, tool calls and timings for a step.",
+      "url": "http://localhost:3002/auth/sign-in",
+      "workspace": "langfuse",
+      "bytes": 68896
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "description": "Check a service's health URL and ask a person for help when it is unhealthy or cannot be checked. Use when a running service needs a periodic health check. Do not use to deploy or repair a service; use run_github_deploy.",
+  "execution_mode": "observer",
+  "graph": {
+    "edges": [
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "could_not_run"
+            },
+            {
+              "field": "error",
+              "op": "is_not_null"
+            }
+          ]
+        },
+        "source": "action:check_health_url@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "failed"
+            },
+            {
+              "field": "error",
+              "op": "is_not_null"
+            }
+          ]
+        },
+        "source": "action:check_health_url@1",
+        "target": "action:ask_for_help@1"
+      },
+      {
+        "condition": {
+          "and": [
+            {
+              "field": "check_outcome",
+              "op": "eq",
+              "value": "passed"
+            },
+            {
+              "field": "error",
+              "op": "is_null"
+            }
+          ]
+        },
+        "source": "action:check_health_url@1",
+        "target": "END"
+      },
+      {
+        "condition": {
+          "always": true
+        },
+        "source": "action:ask_for_help@1",
+        "target": "END"
+      }
+    ],
+    "entry_node": "action:check_health_url@1",
+    "nodes": [
+      {
+        "params": {
+          "url": "${prod_health_url}"
+        },
+        "ref": "action:check_health_url@1"
+      },
+      "action:ask_for_help@1"
+    ]
+  },
+  "name": "watch_health",
+  "outputs": [
+    "error"
+  ],
+  "params": {},
+  "title": "Watch service health",
+  "version": 1
+}

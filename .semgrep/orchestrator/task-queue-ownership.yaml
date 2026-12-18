@@ -1,0 +1,74 @@
+rules:
+  - id: ORCH-QUEUE-R001
+    patterns:
+      - pattern: $TASKS.UpdateStatusAsync($ID, $STATUS, ...)
+      - metavariable-pattern:
+          metavariable: $STATUS
+          patterns:
+            - pattern: FactoryTaskStatus.$VAL
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Application/"
+        - "**/orchestrator/src/FactoryOrchestrator.Api/Services/"
+        - "**/orchestrator/src/FactoryOrchestrator.Api/Controllers/"
+      exclude:
+        - "**/orchestrator/src/FactoryOrchestrator.Infrastructure/Persistence/TaskQueue.cs"
+    message: "ORCH-QUEUE-R001: ITaskRepository.UpdateStatusAsync may not be called outside TaskQueue. Route status transitions through ITaskQueue (Enqueue/TryClaimRunSlot/Release/Requeue)."
+    languages: [csharp]
+    severity: ERROR
+
+  - id: ORCH-QUEUE-R002
+    patterns:
+      - pattern-either:
+          - pattern: $STARTER.StartAsync($TASK)
+          - pattern: $STARTER.StartAsync($TASK, $CT)
+      - pattern-not: (IFiringStarts $STARTER).StartAsync(...)
+      - pattern-not: (IHostedService $STARTER).StartAsync(...)
+      - pattern-not: $CLIENT.RealtimeClient.StartAsync(...)
+      # Semgrep's C# grammar does not resolve parameter types declared in C# 12
+      # primary constructors, so typed metavariables cannot distinguish
+      # primary-constructor `IFiringStarts firingStarts` from `ITaskRunStarter`.
+      - metavariable-regex:
+          metavariable: $STARTER
+          regex: "^(?!(PiSession|RealtimeClient|Process|_?firingStarts)$).*"
+    paths:
+      include:
+        - "**/orchestrator/src/FactoryOrchestrator.Application/"
+        - "**/orchestrator/src/FactoryOrchestrator.Api/"
+        - "**/orchestrator/src/FactoryOrchestrator.Infrastructure/"
+        - "**/orchestrator/src/FactoryOrchestrator.Scheduler/"
+      exclude:
+        - "**/orchestrator/src/FactoryOrchestrator.Scheduler/SchedulerService.cs"
+        - "**/orchestrator/src/FactoryOrchestrator.Application/Attachments/ResumeUnstartedFirings.cs"
+    message: "ORCH-QUEUE-R002: ITaskRunStarter.StartAsync may only be called by SchedulerService. Other entry points must enqueue via ITaskQueue and let the scheduler dispatch."
+    languages: [csharp]
+    severity: ERROR
+
+  - id: ORCH-QUEUE-R003
+    patterns:
+      - pattern: $QUEUE.TryClaimRunSlotAsync(...)
+    paths:
+      include:
+        - "**/orchestrator/src/"
+      exclude:
+        - "**/orchestrator/src/FactoryOrchestrator.Scheduler/SchedulerService.cs"
+        - "**/orchestrator/src/FactoryOrchestrator.Infrastructure/Persistence/TaskQueue.cs"
+    message: "ORCH-QUEUE-R003: ITaskQueue.TryClaimRunSlotAsync is scheduler-only. Other callers should EnqueueAsync."
+    languages: [csharp]
+    severity: ERROR
+
+  - id: ORCH-QUEUE-R004
+    patterns:
+      - pattern-regex: "UPDATE\\s+tasks\\s+SET\\s+status"
+    paths:
+      include:
+        - "**/orchestrator/src/"
+      exclude:
+        - "**/orchestrator/src/FactoryOrchestrator.Infrastructure/Persistence/TaskQueue.cs"
+    message: >-
+      ORCH-QUEUE-R004: Raw 'UPDATE tasks SET status' is only permitted in
+      TaskQueue.cs (the single owner of tasks.status). Route the transition
+      through ITaskQueue (Enqueue/TryClaimRunSlot/Release/Requeue/CancelByStatus/
+      CancelActiveByProject/RequeueWithBlueprint) so the MaxConcurrency cap holds.
+    languages: [generic]
+    severity: ERROR

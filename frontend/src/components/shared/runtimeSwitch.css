@@ -1,0 +1,4 @@
+/* The single Container / Local Host CLI control used in Settings, the Assistant chat and the Terminal. */
+.runtime-switch { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.runtime-switch button { border: 0; border-radius: 0; background: transparent; padding: 5px 12px; font: inherit; font-size: 12.5px; cursor: pointer; color: var(--muted); }
+.runtime-switch button[aria-pressed="true"] { background: var(--accent); color: #fff; }

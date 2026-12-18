@@ -1,0 +1,78 @@
+# SF-CORE-R001 (ontology half) — the dead six-word ontology cannot re-enter the
+# new composition core.
+#
+# Violation prevented: Forensic Coding. Six words for one composable unit
+# (blueprint / stack / recipe / lifecycle / catalog_node / loop_template) is why
+# three separate audits were needed to establish what is real. Phase 3 collapses
+# them; this rule stops them being reintroduced as identifiers inside the very
+# package built to replace them.
+#
+# SCOPE IS THE WHOLE POINT — READ BEFORE EXTENDING:
+#   * It bans the OLD ontology INSIDE the NEW namespace. It does NOT enforce any
+#     target name. Per the deferred-renames reframe, no gate asserts Loop /
+#     Harness / Skill before the Phase 3 model that gives those words meaning
+#     exists — a gate that enforced a name early would conceal the incoherence
+#     rather than fix it.
+#   * `stack` is deliberately NOT banned. It matches `stacklevel=2` and ordinary
+#     DFS locals, so banning it would fire on correct code and train `nosemgrep`.
+#   * Matching is on `def`/`class` NAMES and assignment targets via
+#     metavariable-regex, not raw pattern-regex, which would also scan docstrings
+#     and comments — where naming the old world is legitimate and often necessary.
+#
+# STATUS: ARMED BUT VACUOUS until factory/composition/ exists. That is deliberate
+# — SF-CORE-R001 lands in the SAME PR that scaffolds the package, so there is no
+# window in which the core accumulates violations before its purity gate arrives.
+# scripts/tests/test_guardrail_rules_fire.py plants a fake factory/composition/
+# tree and asserts these rules fire, so "vacuous today" cannot be confused with
+# "broken". The import-graph half (the contract that actually keeps the core
+# substrate-free) is import-linter, not semgrep: only import-linter follows the
+# transitive chains that a text matcher is structurally blind to.
+rules:
+  - id: FACTORY-COMPCORE-R001
+    pattern-either:
+      - patterns:
+          - pattern: |
+              def $NAME(...):
+                  ...
+          - metavariable-regex:
+              metavariable: $NAME
+              regex: '(?i).*(blueprint|lifecycle|recipe|catalog_node|loop_template).*'
+      - patterns:
+          - pattern: |
+              class $NAME(...):
+                  ...
+          - metavariable-regex:
+              metavariable: $NAME
+              regex: '(?i).*(blueprint|lifecycle|recipe|catalog_node|loop_template).*'
+      - patterns:
+          - pattern: $NAME = ...
+          - metavariable-regex:
+              metavariable: $NAME
+              # Anchored, unlike the def/class arms above: Semgrep binds $NAME
+              # here to the WHOLE assignment target, so an unanchored regex
+              # also matches a string literal inside a subscript
+              # (sources["catalog_node"] = ...) — data, not a name.
+              # `derived_from` provenance must be able to write that literal.
+              # The anchored class permits word characters AND dots, so a
+              # dotted attribute target (self.recipe = ...) is still a name
+              # and still matches, but excludes quotes and brackets, so a
+              # subscript key stays data and does not.
+              regex: '(?i)^[\w.]*(blueprint|lifecycle|recipe|catalog_node|loop_template)[\w.]*$'
+    paths:
+      include:
+        - "factory/composition/"
+      exclude:
+        # The seam is the ONE module allowed to speak both vocabularies — that is
+        # its entire job while the strangler runs. It is capped at CC 5 / 60 lines
+        # by SF-SEAM-R002 so translation cannot quietly become logic.
+        - "factory/composition/seam.py"
+    message: >-
+      SF-CORE-R001: the composition core reintroduces a word from the ontology it
+      exists to replace (blueprint / lifecycle / recipe / catalog_node /
+      loop_template). Six names for one composable unit is what made this codebase
+      unreadable to its own audits. Name the concept in the core's own vocabulary.
+      If you are translating between the old world and the new, that belongs in
+      factory/composition/seam.py — the single module exempted here, and the one
+      the plan deletes when the migration completes.
+    languages: [python]
+    severity: ERROR

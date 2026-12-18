@@ -1,0 +1,24 @@
+{
+  "content_hash": "47cf6678f6950ac8d6465c5071a777936f6a3b32145c6af7095ea0bde4aaedc7",
+  "description": "Creates a GitHub issue that captures a lifecycle failure; succeeds once the issue is filed. Use when a failure needs a tracked, assignable record. Do not use to alert a person right now (ask_for_help does that) or to change code.",
+  "function_ref": "factory.catalog_nodes.open_issue.NODE_IMPL.run",
+  "gate_policy": null,
+  "history": {
+    "1": "47cf6678f6950ac8d6465c5071a777936f6a3b32145c6af7095ea0bde4aaedc7"
+  },
+  "name": "open_issue",
+  "node_type": "action",
+  "operation_summary": "",
+  "reads": [
+    "error"
+  ],
+  "required_secrets": [],
+  "tags": [
+    "people"
+  ],
+  "title": "Open issue",
+  "version": 1,
+  "writes": [
+    "issue_url"
+  ]
+}

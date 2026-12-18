@@ -1,0 +1,688 @@
+# Restart policy — every long-running service is capped `on-failure:N`, so a
+# daemon/host restart brings the stack back coherently but nothing crash-loops
+# forever. Docker restores an on-failure container that was running when the
+# daemon stopped; one that exhausted its cap stays down.
+# N counts restarts over the container's lifetime, not within one incident: the
+# count resets only when the daemon starts or `compose up` (re)creates the
+# container, so failures spread over days still add up to N. The time windows
+# quoted below assume each start fails at once; a service that runs a while
+# before failing takes correspondingly longer to reach N.
+#   * Leaf infrastructure (no depends_on): `on-failure:20`. Restored on daemon
+#     start, so dependents find their databases/queues again. It has no
+#     dependency to wait for, so it only fails on its own (corrupt data, bad
+#     config); 20 restarts (~100 s of doubling backoff, then ten at Docker's
+#     60 s ceiling ≈ 12 min) ride out a transient fault, then it stays Exited
+#     instead of looping. It outlasts the dependents' cap on purpose.
+#   * Everything with depends_on: `on-failure:10`. depends_on only orders
+#     `docker compose up` — on a daemon restart Docker starts every policy
+#     container at once, so dependents race their infra and must retry. Ten
+#     restarts with Docker's doubling backoff (100 ms → ~51 s) give a dependency
+#     ~100 s plus the dependent's own start-up time to appear; then the
+#     dependent stays Exited with its exit code in `docker compose ps` instead
+#     of looping (factory-worker logged 895 restarts in ~15 h under
+#     unless-stopped). The cap re-arms on each daemon start or `compose up`.
+# Keeping a service down: on-failure does not remember a manual stop, so a
+# service halted with `docker compose stop` comes back on the next daemon
+# restart. Only unless-stopped remembers it, and that policy is uncapped. To
+# keep one down across Docker restarts, remove its container
+# (`docker compose rm -sf <svc>`); `compose up` recreates it.
+# Verified on Docker 28.3.2; evidence in .superpowers/sdd/2026-10-09-slice6a-
+# trigger-tier-plan/compose-restart-report.md.
+# init: true on every service that spawns subprocesses (git, docker, PI agents,
+# llama processes, a PTY): without an init, PID 1 is the service itself, which
+# never reaps orphaned children. They linger as zombies, count toward the pids
+# limit, and make a dead process group look alive to killpg(pgid, 0)
+# (factory/isolation/bounded_run.py would then warn about it).
+services:
+
+  # ── Infrastructure ───────────────────────────────────────────────────────────
+
+  postgres:
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_DB: factory_orchestrator
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run `factory init` to generate it}"
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    restart: on-failure:20
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d factory_orchestrator"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    ports:
+      - "127.0.0.1:6379:6379"
+    # The password is read from the environment inside the container, not passed as an argument,
+    # so it does not show up in `docker ps` or the process list.
+    command: ["sh", "-c", 'exec redis-server --requirepass "$$REDIS_PASSWORD"']
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?run `factory init` to generate it}"
+      REDISCLI_AUTH: "${REDIS_PASSWORD}"
+    volumes:
+      - ./data/redis:/data
+    restart: on-failure:20
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ── Orchestrator API ─────────────────────────────────────────────────────────
+
+  orchestrator:
+    init: true  # reaps orphaned children; see the init note at the top
+    build:
+      context: orchestrator
+      dockerfile: Dockerfile
+    ports:
+      # FACTORY_UNSAFE_BIND_ADDRESS=0.0.0.0 publishes this on the LAN; see docs/getting-started.md.
+      - "${FACTORY_UNSAFE_BIND_ADDRESS:-127.0.0.1}:5085:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      # Caller identity: Studio's nginx holds no key, so a browser is "operator" only when it arrives from
+      # loopback or from the nginx container's fixed studio-network address AND from a Studio origin. A
+      # private-range peer is not enough: any container could forge Origin. Keys make a caller "machine".
+      Identity__OperatorNetworks: "127.0.0.0/8,::1/128,${FACTORY_STUDIO_NGINX_IP:-172.29.77.10}/32"
+      Identity__AllowedOrigins: "http://localhost:${FACTORY_UI_PORT:-3000},http://127.0.0.1:${FACTORY_UI_PORT:-3000}"
+      # Host-header allowlist (DNS-rebinding defense); `orchestrator` is how the worker addresses us.
+      # host.docker.internal is the name helper containers use when no helper network is set; an attacker
+      # cannot pick it as a rebinding name, so allowing it widens nothing.
+      AllowedHosts: "localhost;127.0.0.1;[::1];orchestrator;host.docker.internal;${FACTORY_EXTRA_ALLOWED_HOSTS:-}"
+      # Helper containers join the factory-helpers network and reach us by service name, so they never
+      # need host-gateway and cannot reach the ports the host publishes (Studio, the APIs).
+      HelperOrchestratorUrl: "http://orchestrator:8080"
+      ConversationAgent__HelperNetwork: "factory-helpers"
+      # Postgres — orchestrator state (tasks, runs, claims)
+      ConnectionStrings__Factory: "Host=postgres;Port=5432;Database=factory_orchestrator;Username=postgres;Password=${POSTGRES_PASSWORD}"
+      # Redis — enables RedisStreamsEventBus instead of InMemoryEventBus
+      ConnectionStrings__Redis: "redis:6379,password=${REDIS_PASSWORD}"
+      # Static shared secret for X-Api-Key auth — required at boot
+      OrchestratorApiKey: "${ORCHESTRATOR_API_KEY}"
+      # Scheduler
+      Scheduler__MaxConcurrency: "2"
+      Scheduler__PollingIntervalSeconds: "2"
+      # Context service — agent role configs (model, provider, etc.)
+      ContextServiceUrl: "http://context-service:8090"
+      # Opt-in: a fresh install has no Jira tenant, and an enabled client with no base URL
+      # fails every task claim. JIRA_ENABLED=true needs JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN.
+      Jira__Enabled: "${JIRA_ENABLED:-false}"
+      Jira__BaseUrl: "${JIRA_BASE_URL}"
+      Jira__Email: "${JIRA_EMAIL}"
+      Jira__ProjectKey: "FACT"
+      JIRA_API_TOKEN: "${JIRA_API_TOKEN}"
+      # Webhook signing secrets; read by the webhook controllers from the environment.
+      GITHUB_WEBHOOK_SECRET: "${GITHUB_WEBHOOK_SECRET:?run `factory init` to generate it}"
+      JIRA_WEBHOOK_SECRET: "${JIRA_WEBHOOK_SECRET:?run `factory init` to generate it}"
+      FACTORY_WEBHOOK_SECRET: "${FACTORY_WEBHOOK_SECRET:?run `factory init` to generate it}"
+      ContextServiceApiKey: "${CONTEXT_SERVICE_API_KEY}"
+      # Agent containers are started on the host's Docker, so files staged for them must sit at a
+      # path that exists on the host too. The runtime's own debug sockets do not belong there.
+      TMPDIR: "${HOST_FACTORY_TMP}"
+      DOTNET_EnableDiagnostics: "0"
+      ConversationAgent__PythonExecutable: "python3"
+      ConversationAgent__WorkingDirectory: "/factory"
+      ConversationAgent__RecipesDirectory: "/factory/recipes"
+      ConversationAgent__HostWorkingDirectory: "${HOST_FACTORY_DIR}"
+      ConversationAgent__HostHomeDirectory: "${HOST_HOME}"
+      ConversationAgent__RoleDockerImages__helper: "software-factory-agent"
+      ConversationAgent__ExtraHosts__0: "${LLAMA_HOST_ALIAS}"
+      # GitHub App credentials — used by the orchestrator for GitHub API calls and passed through to agent containers.
+      # The PEM path uses the /factory mount so BuildDockerPsi can read and inline it.
+      GITHUB_APP_PRIVATE_KEY_PATH: "/factory/software-factory.pem"
+      GITHUB_APP_ID: "${GITHUB_APP_ID:-}"
+      GITHUB_APP_INSTALLATION_ID: "${GITHUB_APP_INSTALLATION_ID:-}"
+      GITHUB_OWNER: "${GITHUB_OWNER}"
+      GITHUB_TOKEN: "${GITHUB_TOKEN}"
+      # Used for Actions secret writes; moved here from the database when GitHub credentials left the settings table.
+      FACTORY_GITHUB_ACTIONS_TOKEN: "${FACTORY_GITHUB_ACTIONS_TOKEN:-}"
+      GITHUB_AUTH_MODE: "${GITHUB_AUTH_MODE:-auto}"
+      HOST_CLI_BRIDGE_URL: "${HOST_CLI_BRIDGE_URL:-http://host.docker.internal:8099}"
+      HOST_CLI_BRIDGE_TOKEN: "${HOST_CLI_BRIDGE_TOKEN:-}"
+      # Terminal containers are started through the filtering proxy below, not the raw socket (F-14).
+      DOCKER_HOST: "tcp://docker-proxy:2375"
+    extra_hosts:
+      - "${LLAMA_HOST_ALIAS}"
+      - "host.docker.internal:host-gateway"
+    networks:
+      - default
+      - studio
+      - docker-api
+      - factory-helpers
+    volumes:
+      # Mount factory source so TerminalController can find pty_wrap.py and recipes.
+      - ./factory:/factory:ro
+      - ${HOST_FACTORY_TMP}:${HOST_FACTORY_TMP}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      context-service:
+        condition: service_started
+      docker-proxy:
+        condition: service_started
+    restart: on-failure:10
+    # `factory dev` waits on this: without it "Up" counted as ready while the service was
+    # still migrating, and the first setup command after "Stack up" was refused.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+      start_period: 180s
+
+  # ── Docker socket proxy for the orchestrator (F-14) ───────────────────────────
+  # The orchestrator only creates, attaches to, lists and removes terminal containers. It reaches
+  # the daemon through this proxy, which refuses exec, build, swarm, secrets, plugins, volumes,
+  # networks and the system API. The proxy does not inspect request bodies, so it narrows the
+  # surface rather than sealing it: a container create can still ask for a bind mount. Moving the
+  # terminal feature into the worker would let the API process hold no daemon access at all.
+  # The remaining raw-socket holders are documented where they mount it: factory-worker (sandbox
+  # lifecycle: run, exec, compose, networks, builds) and factory-retention (prunes containers,
+  # images, volumes and networks). Neither can run behind an API filter and still do its job.
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:0.3.0@sha256:9e4b9e7517a6b660f2cc903a19b257b1852d5b3344794e3ea334ff00ae677ac2
+    environment:
+      CONTAINERS: "1"
+      IMAGES: "1"
+      POST: "1"
+      DELETE: "1"
+      EXEC: "0"
+      BUILD: "0"
+      SWARM: "0"
+      SECRETS: "0"
+      SERVICES: "0"
+      TASKS: "0"
+      NODES: "0"
+      PLUGINS: "0"
+      CONFIGS: "0"
+      SYSTEM: "0"
+      AUTH: "0"
+      COMMIT: "0"
+      DISTRIBUTION: "0"
+      SESSION: "0"
+      VOLUMES: "0"
+      NETWORKS: "0"
+    # Only the orchestrator may talk to this proxy: it does not inspect bodies, so anything that can
+    # reach it can create a container with a host bind mount.
+    networks:
+      - docker-api
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: on-failure:10
+
+  # ── Orchestrator Scheduler (PH7 carve) ───────────────────────────────────────
+  # The scheduler + Redis event-consumer on an independent process lifecycle.
+  # Restarting `orchestrator` (API/chat/IDE) does NOT bounce this service, so
+  # in-flight run events consumed from Streams.RunEvents are never dropped.
+  orchestrator-scheduler:
+    build:
+      context: orchestrator
+      dockerfile: Dockerfile.scheduler
+    environment:
+      DOTNET_ENVIRONMENT: Production
+      ConnectionStrings__Factory: "Host=postgres;Port=5432;Database=factory_orchestrator;Username=postgres;Password=${POSTGRES_PASSWORD}"
+      ConnectionStrings__Redis: "redis:6379,password=${REDIS_PASSWORD}"
+      Scheduler__MaxConcurrency: "2"
+      Scheduler__PollingIntervalSeconds: "2"
+      # Scheduler starts runs via ITaskRunStarter -> IPinResolver (context service).
+      ContextServiceUrl: "http://context-service:8090"
+      ContextServiceApiKey: "${CONTEXT_SERVICE_API_KEY}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      context-service:
+        condition: service_started
+    restart: on-failure:10
+
+  # ── Context Service ──────────────────────────────────────────────────────────
+
+  context-service:
+    # No `init: true`: the image's own init reaps orphans and keeps PID 1's environment unreadable to MCP children (F-06).
+    build:
+      context: context-service
+      dockerfile: Dockerfile
+    networks:
+      - default
+      - studio
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      QDRANT_URL: "http://qdrant:6333"
+      POSTGRES_URL: "postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/factory_orchestrator"
+      # llama.cpp replaced the LM Studio server on the model host (2026-08-31).
+      # host.docker.internal:9089 was a second, separately-run llama.cpp that went
+      # with it; both the embedding and chat models below are served by the router
+      # on 8081, reached through the same pinned alias every other service uses.
+      LLAMA_CPP_URL: ${LLAMA_CPP_URL:?set LLAMA_CPP_URL in .env to your model server (see .env.example)}
+      LLAMA_CPP_EMBED_MODEL: "Qwen3-Embedding-8B-Q8_0"
+      LLAMA_CPP_CHAT_MODEL: "Qwen3-Coder-Next-UD-Q4_K_XL"
+      EMBEDDING_DIM: "4096"
+      OPENAI_API_KEY: "local"
+      CONTEXT_SERVICE_API_KEY: ${CONTEXT_SERVICE_API_KEY}
+      # Caller identity, same rules as the orchestrator: Studio's proxy holds no key, so a browser is the
+      # operator only from these networks AND a Studio origin. `context-service` is how services address us.
+      FACTORY_OPERATOR_NETWORKS: "127.0.0.0/8,::1/128,${FACTORY_STUDIO_NGINX_IP:-172.29.77.10}/32"
+      FACTORY_ALLOWED_ORIGINS: "http://localhost:${FACTORY_UI_PORT:-3000},http://127.0.0.1:${FACTORY_UI_PORT:-3000}"
+      FACTORY_ALLOWED_HOSTS: "localhost,127.0.0.1,context-service,${FACTORY_EXTRA_ALLOWED_HOSTS:-}"
+      # Stdio MCP discovery runs only command lines named here, whole and `;`-separated (e.g.
+      # `uvx mcp-server-time; npx -y @scope/pkg`). Unset means discovery of stdio servers is off.
+      MCP_STDIO_COMMAND_ALLOWLIST: "${MCP_STDIO_COMMAND_ALLOWLIST:-}"
+      # Env keys a stdio server row may set (comma-separated). Unset means none: NPM_CONFIG_REGISTRY, UV_INDEX_URL,
+      # NODE_OPTIONS or PATH on an allowed launcher would run caller-chosen code.
+      MCP_STDIO_ENV_ALLOWLIST: "${MCP_STDIO_ENV_ALLOWLIST:-}"
+      # An allowlisted stdio command runs as this service's uid and shares its trust (no CAP_SETUID in the image).
+      ORCHESTRATOR_URL: "http://orchestrator:8080"
+      ORCHESTRATOR_API_KEY: ${ORCHESTRATOR_API_KEY}
+      GITHUB_TOKEN: ${GITHUB_TOKEN}
+      # Read-only token for cloning the registry repo; the control plane no longer asks the orchestrator for one.
+      REGISTRY_GITHUB_TOKEN: ${REGISTRY_GITHUB_TOKEN:-}
+      FACTORY_REGISTRY_CACHE_DIR: "/var/cache/factory-registry"
+      # The bundled Langfuse sits on a private address; probes to any other private host are refused (F-23).
+      PROBE_ALLOWED_HOSTS: "${PROBE_ALLOWED_HOSTS:-langfuse}"
+      HOST_CLI_BRIDGE_URL: "${HOST_CLI_BRIDGE_URL:-http://host.docker.internal:8099}"
+      HOST_CLI_BRIDGE_TOKEN: "${HOST_CLI_BRIDGE_TOKEN:-}"
+      # "required" refuses to boot without the kit, so a missing mount is never an empty library.
+      # Set to "disabled" to run without starter agents and loops.
+      FACTORY_STARTER_KIT: ${FACTORY_STARTER_KIT:-required}
+      FACTORY_STARTER_KIT_DIR: ${FACTORY_STARTER_KIT_DIR:-/opt/starter-kit}
+    volumes:
+      - ./starter-kit:/opt/starter-kit:ro
+    extra_hosts:
+      - "${LLAMA_HOST_ALIAS}"
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    restart: on-failure:10
+    # `factory dev` waits on this: without it "Up" counted as ready while the service was
+    # still migrating, and the first setup command after "Stack up" was refused.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+      start_period: 180s
+
+  qdrant:
+    image: qdrant/qdrant:latest@sha256:82ffd84c4e2fff9634e7d2ef1e48c17f397585e0f96e6d90362b95c89d8e6439
+    # No host publish: Qdrant has no auth, and a host loopback port is reachable from containers
+    # (helpers included) through host.docker.internal on Docker Desktop. Only compose services reach it.
+    volumes:
+      - ./data/qdrant:/qdrant/storage
+    restart: on-failure:20
+
+  falkordb:
+    image: falkordb/falkordb:latest@sha256:581f33b16b77e4eaf07ad5c862c470d02bd53113b06aad9b8030620e730d8977
+    # No host publish, for the same reason as qdrant: the graph store has no password.
+    volumes:
+      - ./data/falkordb:/data
+    restart: on-failure:20
+
+  # ── Factory Python worker ─────────────────────────────────────────────────────
+
+  factory-worker:
+    init: true  # reaps orphaned children; see the init note at the top
+    build:
+      context: .
+      dockerfile: factory/docker/Dockerfile.worker
+      args:
+        # The CLI engine's npm package: deployment data, kept out of the Dockerfile (engine-vendor guard).
+        CLI_ENGINE_PACKAGE: ${CLI_ENGINE_PACKAGE:-@anthropic-ai/claude-code}
+    environment:
+      - TMPDIR=${HOST_FACTORY_TMP}
+      - FACTORY_HOST_HOME=${HOST_HOME}
+      - FACTORY_REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
+      - LANGFUSE_ENABLED=${LANGFUSE_ENABLED:-}
+      - FACTORY_LOG_LEVEL=${FACTORY_LOG_LEVEL:-}
+      - FACTORY_LOG_FORMAT=${FACTORY_LOG_FORMAT:-}
+      - LANGFUSE_TIMEOUT=5
+      - LANGFUSE_BASE_URL=http://langfuse:3000
+      # LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY are deliberately NOT set here.
+      # `environment:` entries win over `env_file:` on a key collision, so
+      # interpolating them from the repo-root .env (which only ever holds an
+      # unset-placeholder value, since the real per-project keys are minted
+      # by the Langfuse UI, not this compose file) silently shadowed the real
+      # working credentials in factory/.env below and made every span export
+      # 401 for the container's whole life (tracker #98). factory/.env is the
+      # single source of truth for these two — do not reintroduce them here.
+      - FACTORY_ISOLATION=unix_user
+      # check_health_url refuses private targets unless named here; the starter local-deploy loop probes localhost (F-23).
+      - FACTORY_PROBE_ALLOWED_HOSTS=${FACTORY_PROBE_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      - FACTORY_SANDBOX_MODE=docker
+      - FACTORY_ORPHAN_SWEEP_INTERVAL_SECONDS=300
+      # Turn-by-turn PI event trace is verbose; opt in per run, off by default.
+      - FACTORY_PI_EVENT_TRACE=${FACTORY_PI_EVENT_TRACE:-0}
+      - FACTORY_CONTEXT_SERVICE_URL=http://context-service:8090
+      - CONTEXT_SERVICE_API_KEY=${CONTEXT_SERVICE_API_KEY}
+      - FACTORY_API_URL=http://orchestrator:8080
+      - ORCHESTRATOR_URL=http://orchestrator:8080
+      - ORCHESTRATOR_API_KEY=${ORCHESTRATOR_API_KEY}
+      - FACTORY_RETENTION_DAYS=30
+      # A stable id keeps one readiness row per worker; hostname-pid would add a row per restart.
+      - FACTORY_WORKER_ID=factory-worker-1
+      # Forwarded verbatim into every per-run egress sidecar's `extra_hosts`.
+      # The sandbox is on an internal network, so the sidecar is the only
+      # container that resolves the provider host — and it is not a compose
+      # service, so it inherits nothing from the block below.
+      - EGRESS_EXTRA_HOSTS=${LLAMA_HOST_ALIAS}
+      - HOST_CLI_BRIDGE_URL=${HOST_CLI_BRIDGE_URL:-http://host.docker.internal:8099}
+      - HOST_CLI_BRIDGE_TOKEN=${HOST_CLI_BRIDGE_TOKEN:-}
+      - GH_TOKEN=${GH_TOKEN:-}
+      - FACTORY_CODESPACE_MACHINE=${FACTORY_CODESPACE_MACHINE:-basicLinux32gb}
+      - FACTORY_CODESPACES_ALLOW_UNRESTRICTED_EGRESS=${FACTORY_CODESPACES_ALLOW_UNRESTRICTED_EGRESS:-}
+    env_file:
+      - ./factory/.env
+    # Mounted as a file under /run/secrets, not env_file: values never enter os.environ or an image layer.
+    secrets:
+      - factory_worker_secrets
+    # The worker dials the local-llama provider's base_url directly, so it needs
+    # the same alias the orchestrator carries. Without it the name resolves via
+    # LAN DNS to a stale lease and every agent turn times out (tracker #33).
+    extra_hosts:
+      - "${LLAMA_HOST_ALIAS}"
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # Raw socket, deliberately: the worker starts sandboxes and runs exec, compose, network and
+      # build calls against the host daemon, which no API filter can withhold (F-14).
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${HOST_FACTORY_TMP}:${HOST_FACTORY_TMP}
+      # Personal-access-token setups leave both key paths unset. Each then mounts the throwaway
+      # example key at a target of its own, so compose stays valid and the key is never read.
+      - ${GITHUB_APP_PRIVATE_KEY_PATH:-./docs/examples/software-factory.pem.example}:${GITHUB_APP_PRIVATE_KEY_PATH:-/run/factory/unset-app-key.pem}:ro
+      - ${REVIEWER_GITHUB_APP_PRIVATE_KEY_PATH:-./docs/examples/software-factory.pem.example}:${REVIEWER_GITHUB_APP_PRIVATE_KEY_PATH:-/run/factory/unset-reviewer-key.pem}:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+      orchestrator:
+        condition: service_started
+    # Restarts its run loop in-process under a crash budget (5 failures in a
+    # 10-minute sliding window, factory/worker_crash_budget.py). Process-level
+    # kills (OOM, SIGKILL) bypass the budget; for those alone this cap is the
+    # backstop.
+    restart: on-failure:10
+    stop_grace_period: 5m
+
+  # ── Factory retention (nightly prune) ─────────────────────────────────────────
+  factory-retention:
+    init: true  # reaps orphaned children; see the init note at the top
+    build:
+      context: ./factory
+      dockerfile: docker/Dockerfile.retention
+    environment:
+      - FACTORY_RETENTION_DAYS=30
+      - FACTORY_RETENTION_DOCKER_DAYS=7
+      - FACTORY_RETENTION_TMPDIR_HOURS=24
+      - FACTORY_RETENTION_REDIS_MAX_LEN=1000
+      - FACTORY_REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
+      - FACTORY_RETENTION_POSTGRES_DSN=postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/factory_orchestrator
+      - FACTORY_RETENTION_LANGFUSE_DSN=postgresql://postgres:${LANGFUSE_DB_PASSWORD}@langfuse-db:5432/langfuse
+      - FACTORY_RETENTION_TMPDIR_ROOTS=/host-tmp,/host-factory-tmp
+    volumes:
+      # Raw socket, deliberately: the nightly prune removes containers, images, volumes and
+      # networks, which are the APIs a filter would have to deny (F-14).
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /tmp:/host-tmp
+      - ${HOST_FACTORY_TMP}:/host-factory-tmp
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: on-failure:10
+
+  # ── Unified 4-Shell Frontend (reverse-proxies /api, /hubs, /context-api) ─────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      additional_contexts:
+        user-guide: ./docs/user-guide
+    ports:
+      # Override FACTORY_UI_PORT when another app already holds 3000 on this machine. Studio has no
+      # login, so FACTORY_UNSAFE_BIND_ADDRESS=0.0.0.0 hands the admin API to everyone on the network.
+      - "${FACTORY_UNSAFE_BIND_ADDRESS:-127.0.0.1}:${FACTORY_UI_PORT:-3000}:3000"
+    # Not on the default network: its address on `studio` is the only non-loopback peer the services
+    # accept as the operator, so it must be the source of every request it forwards.
+    networks:
+      studio:
+        ipv4_address: ${FACTORY_STUDIO_NGINX_IP:-172.29.77.10}
+    environment:
+      # Hostnames besides localhost that Studio may be served under (space-separated); keys are not passed.
+      FACTORY_EXTRA_ALLOWED_HOSTS: "${FACTORY_EXTRA_ALLOWED_HOSTS:-}"
+    depends_on:
+      orchestrator:
+        condition: service_started
+      context-service:
+        condition: service_started
+    restart: on-failure:10
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  # ── Sandbox images (build-only) ─────────────────────────────────────────────
+
+  sandbox-dotnet:
+    build:
+      context: .
+      dockerfile: factory/docker/Dockerfile.sandbox-dotnet
+    image: software-factory-sandbox-dotnet:latest
+    profiles:
+      - build
+
+  sandbox-nextjs:
+    build:
+      context: .
+      dockerfile: factory/docker/Dockerfile.sandbox-nextjs
+    image: software-factory-sandbox-nextjs:latest
+    profiles:
+      - build
+
+  sandbox-python:
+    build:
+      context: .
+      dockerfile: factory/docker/Dockerfile.sandbox-python
+    image: software-factory-sandbox-python:latest
+    profiles:
+      - build
+
+  # Per-run egress allowlist sidecar. Built here so the image exists in the
+  # deployed stack; started per run by agent_workspace/docker.py, never long-running.
+  egress-proxy:
+    build:
+      context: .
+      dockerfile: factory/docker/Dockerfile.egress-proxy
+    image: factory-egress-proxy:dev
+    profiles:
+      - build
+
+  # ── Langfuse (observability) ──────────────────────────────────────────────────
+
+  langfuse-db:
+    profiles: ["observability"]
+    image: postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
+    environment:
+      POSTGRES_PASSWORD: "${LANGFUSE_DB_PASSWORD:?run `factory init` to generate it}"
+      POSTGRES_DB: langfuse
+      TZ: UTC
+    volumes:
+      - ./data/langfuse-db:/var/lib/postgresql/data
+    restart: on-failure:20
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d langfuse"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  langfuse-clickhouse:
+    profiles: ["observability"]
+    # Pinned to 25.12: Langfuse v3 migration 0039 uses enable_full_text_index (GA in 25.12),
+    # while ClickHouse 26.11+ forbids migration 0048's ALTER TABLE enable_block_number_column.
+    image: clickhouse/clickhouse-server:25.12@sha256:8a790dd3468db22b1d4e7b18a176f378ff5ff6053b9c48dd4ea1fa71a24c5ba6
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: "${LANGFUSE_CLICKHOUSE_PASSWORD:?run `factory init` to generate it}"
+      TZ: UTC
+    volumes:
+      - ./data/langfuse-clickhouse:/var/lib/clickhouse
+    restart: on-failure:20
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --query 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  langfuse-redis:
+    profiles: ["observability"]
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    command: ["sh", "-c", 'exec redis-server --requirepass "$$REDIS_PASSWORD"']
+    environment:
+      REDIS_PASSWORD: "${LANGFUSE_REDIS_PASSWORD:?run `factory init` to generate it}"
+      REDISCLI_AUTH: "${LANGFUSE_REDIS_PASSWORD}"
+    volumes:
+      - ./data/langfuse-redis:/data
+    restart: on-failure:20
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  langfuse-minio:
+    profiles: ["observability"]
+    image: cgr.dev/chainguard/minio:latest@sha256:2ef0154c31a4a98c80a338a39776e8797c13068bcfd9313fa77b8de95584fae5
+    entrypoint: sh
+    # Pre-creating /data/langfuse initializes the S3 bucket directly on disk,
+    # eliminating the removed Docker Hub minio/mc init container dependency.
+    command: -c 'mkdir -p /data/langfuse && minio server --address ":9000" --console-address ":9001" /data'
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: "${LANGFUSE_MINIO_PASSWORD:?run `factory init` to generate it}"
+    volumes:
+      - ./data/langfuse-minio:/data
+    restart: on-failure:20
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  langfuse:
+    profiles: ["observability"]
+    image: ghcr.io/langfuse/langfuse:latest@sha256:4992628a2ba61e49224819c66a7de2aac7a0c7255ee51e1023ee492480ca0a47
+    restart: on-failure:10
+    ports:
+      - "${FACTORY_UNSAFE_BIND_ADDRESS:-127.0.0.1}:3002:3000"
+    healthcheck:
+      # Langfuse binds to $HOSTNAME, not loopback, so the probe must use it.
+      test: ["CMD-SHELL", "wget -q --spider http://$$HOSTNAME:3000/api/public/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+    environment:
+      DATABASE_URL: "postgresql://postgres:${LANGFUSE_DB_PASSWORD}@langfuse-db:5432/langfuse"
+      CLICKHOUSE_URL: "http://langfuse-clickhouse:8123"
+      CLICKHOUSE_MIGRATION_URL: "clickhouse://langfuse-clickhouse:9000"
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: "${LANGFUSE_CLICKHOUSE_PASSWORD}"
+      REDIS_CONNECTION_STRING: "redis://:${LANGFUSE_REDIS_PASSWORD}@langfuse-redis:6379"
+      ENCRYPTION_KEY: "${LANGFUSE_ENCRYPTION_KEY}"
+      NEXTAUTH_SECRET: "${LANGFUSE_NEXTAUTH_SECRET}"
+      NEXTAUTH_URL: "http://localhost:3002"
+      SALT: "${LANGFUSE_SALT}"
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: "http://langfuse-minio:9000"
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: "${LANGFUSE_MINIO_PASSWORD}"
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_MEDIA_UPLOAD_REGION: us-east-1
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: "http://langfuse-minio:9000"
+      LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: "${LANGFUSE_MINIO_PASSWORD}"
+      LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+    depends_on:
+      langfuse-db:
+        condition: service_healthy
+      langfuse-clickhouse:
+        condition: service_healthy
+      langfuse-redis:
+        condition: service_healthy
+      langfuse-minio:
+        condition: service_healthy
+
+  langfuse-worker:
+    profiles: ["observability"]
+    image: ghcr.io/langfuse/langfuse-worker:latest@sha256:870d9eda1a14f7667a13c2078a966a5968e932ac156f23651737d488a7729a85
+    restart: on-failure:10
+    environment:
+      # Only `langfuse` runs schema migrations; concurrent golang-migrate runs
+      # against ClickHouse race and leave `schema_migrations.dirty = 1`.
+      LANGFUSE_AUTO_POSTGRES_MIGRATION_DISABLED: "true"
+      LANGFUSE_AUTO_CLICKHOUSE_MIGRATION_DISABLED: "true"
+      DATABASE_URL: "postgresql://postgres:${LANGFUSE_DB_PASSWORD}@langfuse-db:5432/langfuse"
+      CLICKHOUSE_URL: "http://langfuse-clickhouse:8123"
+      CLICKHOUSE_MIGRATION_URL: "clickhouse://langfuse-clickhouse:9000"
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: "${LANGFUSE_CLICKHOUSE_PASSWORD}"
+      REDIS_CONNECTION_STRING: "redis://:${LANGFUSE_REDIS_PASSWORD}@langfuse-redis:6379"
+      ENCRYPTION_KEY: "${LANGFUSE_ENCRYPTION_KEY}"
+      NEXTAUTH_SECRET: "${LANGFUSE_NEXTAUTH_SECRET}"
+      SALT: "${LANGFUSE_SALT}"
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: "http://langfuse-minio:9000"
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: "${LANGFUSE_MINIO_PASSWORD}"
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_MEDIA_UPLOAD_REGION: us-east-1
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: "http://langfuse-minio:9000"
+      LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: "${LANGFUSE_MINIO_PASSWORD}"
+      LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+    depends_on:
+      langfuse-db:
+        condition: service_healthy
+      langfuse-clickhouse:
+        condition: service_healthy
+      langfuse-redis:
+        condition: service_healthy
+      langfuse-minio:
+        condition: service_healthy
+
+networks:
+  # Studio's nginx and the two services it fronts; the nginx address is the operator peer.
+  studio:
+    ipam:
+      config:
+        - subnet: ${FACTORY_STUDIO_SUBNET:-172.29.77.0/24}
+  # Orchestrator <-> docker-proxy only; no route out, nothing else can reach the daemon filter.
+  docker-api:
+    internal: true
+  # Helper/terminal containers and the orchestrator; fixed name because `docker run` joins it by name.
+  factory-helpers:
+    name: factory-helpers
+
+# Worker secret values live outside the repo tree (default ~/.software-factory/worker-secrets.env,
+# created by `factory init`), so no Docker build context can copy them into an image.
+secrets:
+  factory_worker_secrets:
+    file: ${FACTORY_SECRETS_FILE:?set FACTORY_SECRETS_FILE in .env (run `factory init --secrets-file-only`)}

@@ -1,0 +1,30 @@
+# AGENTS.md — {{ repo }}
+
+## Stack
+- Language: Go 1.23+
+- HTTP: standard `net/http` (no framework)
+
+## Commands
+- Build: `go build ./...`
+- Test: `go test ./...`
+- Vet: `go vet ./...`
+- Format: `gofmt -w .`
+
+## Project structure
+```
+handlers/    ← HTTP entry points (see handlers/AGENTS.md)
+services/    ← business logic + interfaces (see services/AGENTS.md)
+models/      ← domain structs
+main.go      ← wiring and server startup
+```
+
+## Rules
+1. Read the AGENTS.md in the directory you are working in before writing code
+2. Table-driven tests — always use `t.Run` with named subtests
+3. Never modify `*_test.go` files unless the task explicitly says to write tests
+4. `go build ./...` must exit 0 before you finish
+5. Wire new handlers and services in `main.go`
+
+## Boundaries
+- Do not modify `.github/`, `Dockerfile`, or `docker-compose.yml`
+- Do not add dependencies to `go.mod` without explicit instruction
