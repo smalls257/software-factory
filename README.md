@@ -57,6 +57,10 @@ follow [docs/getting-started.md](docs/getting-started.md#2-configure-env).
 from the UI; the full path from clone to first pull request is in
 [docs/getting-started.md](docs/getting-started.md).
 
+A visual walkthrough of Studio, with screenshots, is the
+[user guide](docs/user-guide/user-guide.html). The public repository also publishes it as
+its GitHub Pages site (linked under the repository's About section).
+
 ## Ports
 
 | Service | Address |
